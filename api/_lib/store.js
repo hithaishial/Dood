@@ -16,7 +16,7 @@ async function sbFetch(endpoint, options = {}) {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const headers = {
     apikey: key,
-    Authorization: `Bearer ${key}`,
+    ...(key.startsWith('sb_secret_') ? {} : { Authorization: `Bearer ${key}` }),
     'Content-Type': 'application/json',
     ...(options.headers || {})
   };
