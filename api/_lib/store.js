@@ -1,4 +1,4 @@
-﻿// Data access layer supporting Supabase Postgres (via server-only Service Role Key)
+// Data access layer supporting Supabase Postgres (via server-only Service Role Key)
 // and a local JSON file fallback when SUPABASE_URL is not set (for local development).
 
 const fs = require('fs');
@@ -194,9 +194,9 @@ async function updateOrder({ orderId, action, isOwner }) {
   const patch = { updated_at: new Date().toISOString() };
 
   if (action === 'cancel') {
-    if (!['new', 'confirmed'].includes(order.status)) {
+    if (order.status !== 'new') {
       throw Object.assign(
-        new Error('Cancellation is no longer available because the kitchen has already started preparing this order.'),
+        new Error('Cancellation is no longer available because the canteen has already accepted this order.'),
         { statusCode: 409 }
       );
     }
@@ -219,21 +219,21 @@ async function updateOrder({ orderId, action, isOwner }) {
         }
         patch.status = 'declined';
         break;
-      case 'start_preparing':
-        if (order.status !== 'confirmed') {
-          throw Object.assign(new Error('Accept the order before starting preparation.'), { statusCode: 409 });
-        }
-        patch.status = 'preparing';
-        break;
       case 'mark_ready':
-        if (order.status !== 'preparing') {
-          throw Object.assign(new Error('Only orders being prepared can be marked ready.'), { statusCode: 409 });
+        if (!['confirmed', 'preparing'].includes(order.status)) {
+          throw Object.assign(new Error('Only accepted orders can be marked ready.'), { statusCode: 409 });
         }
         patch.status = 'ready';
         break;
       case 'mark_cash_received':
         if (order.payment_method !== 'cash_at_takeaway') {
           throw Object.assign(new Error('This order is not a Cash at takeaway order.'), { statusCode: 400 });
+        }
+        if (['declined', 'cancelled'].includes(order.status)) {
+          throw Object.assign(new Error('Cannot mark cash received on a declined or cancelled order.'), { statusCode: 409 });
+        }
+        if (order.payment_status === 'cash_received') {
+          throw Object.assign(new Error('Cash has already been marked as received for this order.'), { statusCode: 409 });
         }
         patch.payment_status = 'cash_received';
         break;
@@ -405,4 +405,3 @@ module.exports = {
   updateSettings,
   resetDemoData
 };
-

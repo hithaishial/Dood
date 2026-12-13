@@ -1,4 +1,4 @@
-﻿// Shared initial seed data for local fallback and owner-triggered demo reset.
+// Shared initial seed data for local fallback and owner-triggered demo reset.
 
 const PLATFORM_FEE = 1;
 
@@ -172,7 +172,7 @@ function getInitialOrders() {
       total: 201,
       payment_method: 'card_sim',
       payment_status: 'paid_simulated',
-      status: 'preparing',
+      status: 'confirmed',
       cancellation_seen_by_owner: false,
       created_at: minsAgo(15),
       updated_at: minsAgo(11)
@@ -206,4 +206,3 @@ module.exports = {
   getInitialMenu,
   getInitialOrders
 };
-

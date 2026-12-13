@@ -1,8 +1,8 @@
--- CampusBite College Canteen Prototype — Initial Seed Data
+-- RestoGo College Canteen Prototype — Initial Seed Data
 -- Run this after supabase/schema.sql in Supabase SQL Editor.
 
 insert into public.canteen_settings (id, canteen_name, accepting_orders, platform_fee)
-values (1, 'CampusBite Canteen', true, 1)
+values (1, 'RestoGo Canteen', true, 1)
 on conflict (id) do update set
   canteen_name = excluded.canteen_name,
   accepting_orders = excluded.accepting_orders,
@@ -38,28 +38,28 @@ insert into public.orders (
 )
 values
   (
-    'ord-101', 'CB-101', 'Aarav Sharma', 'takeaway',
+    'ord-101', 'RG-101', 'Aarav Sharma', 'takeaway',
     '[{"itemId":"item-dosa","name":"Crispy Masala Dosa","qty":1,"unitPrice":65,"packagingCharge":10},{"itemId":"item-filter-coffee","name":"South Indian Filter Coffee","qty":1,"unitPrice":30,"packagingCharge":5}]'::jsonb,
     95, 15, 1, 111,
     'cash_at_takeaway', 'unpaid_cash', 'new', false,
     now() - interval '4 minutes', now() - interval '4 minutes'
   ),
   (
-    'ord-102', 'CB-102', 'Meera Nair', 'dine_in',
+    'ord-102', 'RG-102', 'Meera Nair', 'dine_in',
     '[{"itemId":"item-biryani","name":"Campus Veg Dum Biryani","qty":1,"unitPrice":110,"packagingCharge":15},{"itemId":"item-cold-coffee","name":"Thick Cold Coffee","qty":1,"unitPrice":60,"packagingCharge":10}]'::jsonb,
     170, 0, 1, 171,
     'upi_sim', 'paid_simulated', 'confirmed', false,
     now() - interval '9 minutes', now() - interval '8 minutes'
   ),
   (
-    'ord-103', 'CB-103', 'Rohan Kulkarni', 'takeaway',
+    'ord-103', 'RG-103', 'Rohan Kulkarni', 'takeaway',
     '[{"itemId":"item-paneer-roll","name":"Paneer Tikka Kathi Roll","qty":2,"unitPrice":90,"packagingCharge":10}]'::jsonb,
     180, 20, 1, 201,
-    'card_sim', 'paid_simulated', 'preparing', false,
+    'card_sim', 'paid_simulated', 'confirmed', false,
     now() - interval '15 minutes', now() - interval '11 minutes'
   ),
   (
-    'ord-104', 'CB-104', 'Diya Menon', 'takeaway',
+    'ord-104', 'RG-104', 'Diya Menon', 'takeaway',
     '[{"itemId":"item-sandwich","name":"Bombay Veg Cheese Grill","qty":1,"unitPrice":70,"packagingCharge":8},{"itemId":"item-samosa","name":"Punjabi Samosa Plate (2 pcs)","qty":1,"unitPrice":40,"packagingCharge":5}]'::jsonb,
     110, 13, 1, 124,
     'cash_at_takeaway', 'unpaid_cash', 'ready', false,

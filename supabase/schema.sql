@@ -1,9 +1,9 @@
--- CampusBite College Canteen Prototype — Supabase Postgres Schema & RLS Policies
+-- RestoGo College Canteen Prototype — Supabase Postgres Schema & RLS Policies
 -- Run this first in your Supabase Dashboard -> SQL Editor.
 
 create table if not exists public.canteen_settings (
   id integer primary key check (id = 1),
-  canteen_name text not null default 'CampusBite Canteen',
+  canteen_name text not null default 'RestoGo Canteen',
   accepting_orders boolean not null default true,
   platform_fee integer not null default 1 check (platform_fee >= 0),
   updated_at timestamptz not null default now()

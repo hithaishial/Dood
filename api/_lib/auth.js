@@ -3,7 +3,7 @@
 
 const crypto = require('crypto');
 
-const COOKIE_NAME = 'campusbite_owner_session';
+const COOKIE_NAME = 'restogo_owner_session';
 const SESSION_MAX_AGE_SEC = 60 * 60 * 12; // 12 hours
 
 function getSessionSecret() {
