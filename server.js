@@ -1,4 +1,4 @@
-// Zero-dependency local development server (Node 18+)
+﻿// Zero-dependency local development server (Node 18+)
 // Serves public/ static files and routes /api/* to the exact same Vercel handler functions.
 
 const http = require('http');
@@ -80,5 +80,6 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   const mode = process.env.SUPABASE_URL ? 'Supabase Postgres' : 'Local JSON (.local-demo-data.json)';
-  console.log(`CampusBite Canteen running at http://localhost:${PORT} (storage: ${mode})`);
+  console.log(`RestoGo Canteen running at http://localhost:${PORT} (storage: ${mode})`);
 });
+

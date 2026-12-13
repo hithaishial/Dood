@@ -1,4 +1,4 @@
-# CampusBite — College Canteen Web App Prototype
+﻿# RestoGo — College Canteen Web App Prototype
 
 A mobile-first college canteen ordering prototype with two interfaces:
 
@@ -89,3 +89,4 @@ Requires **Node.js 18 or newer** (no `npm install` needed).
 - **Simulated payments only**: Online UPI and Card options are labeled as simulated demos. No real payment gateway, bank settlement, or PCI-DSS handling is implemented, and no card numbers, CVVs, or UPI PINs are ever collected or stored.
 - **Demo access switcher**: The top Customer/Owner switcher is labeled as demo access for easy testing. While owner mutations are protected by a server-verified passcode cookie in deployment, a production rollout should use individual staff accounts (e.g., Supabase Auth with MFA), audit logs, rate limiting, and per-customer order authentication so customers only view their own orders.
 - **Polling sync**: Cross-device updates poll `/api/state` every 4 seconds; a high-traffic campus canteen in production should upgrade to Supabase Realtime WebSockets and push/SMS notifications.
+

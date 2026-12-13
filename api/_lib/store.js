@@ -1,4 +1,4 @@
-// Data access layer supporting Supabase Postgres (via server-only Service Role Key)
+﻿// Data access layer supporting Supabase Postgres (via server-only Service Role Key)
 // and a local JSON file fallback when SUPABASE_URL is not set (for local development).
 
 const fs = require('fs');
@@ -148,7 +148,7 @@ async function createOrder({ customerName, diningMode, items, paymentMethod }) {
 
   const newOrder = {
     id: `ord-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-    order_number: `CB-${nextNum}`,
+    order_number: `RG-${nextNum}`,
     customer_name: cleanName,
     dining_mode: diningMode,
     items: normalizedItems,
@@ -280,7 +280,7 @@ async function addMenuItem(input) {
     id: `item-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     name,
     category,
-    description: description || 'Freshly prepared at CampusBite Canteen.',
+    description: description || 'Freshly prepared at RestoGo Canteen.',
     price: Math.round(price),
     packaging_charge: Math.round(packagingCharge),
     is_available: input.is_available !== false,
@@ -405,3 +405,4 @@ module.exports = {
   updateSettings,
   resetDemoData
 };
+

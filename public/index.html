@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CampusBite — College Canteen Ordering</title>
+  <title>RestoGo — College Canteen Ordering</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -60,8 +60,8 @@
   <script>
     // 'api' when served by Vercel/local Node server; 'standalone' in single-file Canvas preview
     const APP_RUNTIME_MODE = 'api';
-    const STORAGE_KEY = 'campusbite_demo_state_v1';
-    const LOCAL_ORDERS_KEY = 'campusbite_my_order_ids_v1';
+    const STORAGE_KEY = 'RestoGo_demo_state_v1';
+    const LOCAL_ORDERS_KEY = 'RestoGo_my_order_ids_v1';
     const PLATFORM_FEE = 1;
 
     // Starter seed data (used in standalone preview mode)
@@ -71,7 +71,7 @@
       return {
         settings: {
           id: 1,
-          canteen_name: 'CampusBite Canteen',
+          canteen_name: 'RestoGo Canteen',
           accepting_orders: true,
           platform_fee: PLATFORM_FEE,
           updated_at: new Date().toISOString()
@@ -169,7 +169,7 @@
         orders: [
           {
             id: 'ord-101',
-            order_number: 'CB-101',
+            order_number: 'RG-101',
             customer_name: 'Aarav Sharma',
             dining_mode: 'takeaway',
             items: [
@@ -189,7 +189,7 @@
           },
           {
             id: 'ord-102',
-            order_number: 'CB-102',
+            order_number: 'RG-102',
             customer_name: 'Meera Nair',
             dining_mode: 'dine_in',
             items: [
@@ -209,7 +209,7 @@
           },
           {
             id: 'ord-103',
-            order_number: 'CB-103',
+            order_number: 'RG-103',
             customer_name: 'Rohan Kulkarni',
             dining_mode: 'takeaway',
             items: [
@@ -228,7 +228,7 @@
           },
           {
             id: 'ord-104',
-            order_number: 'CB-104',
+            order_number: 'RG-104',
             customer_name: 'Diya Menon',
             dining_mode: 'takeaway',
             items: [
@@ -266,7 +266,7 @@
       highlightedOrderId: null,
 
       // Shared backend data
-      settings: { canteen_name: 'CampusBite Canteen', accepting_orders: true, platform_fee: 1 },
+      settings: { canteen_name: 'RestoGo Canteen', accepting_orders: true, platform_fee: 1 },
       menu: [],
       orders: [],
       ownerAuthenticated: APP_RUNTIME_MODE === 'standalone',
@@ -533,7 +533,7 @@
           const now = new Date().toISOString();
           createdOrder = {
             id: `ord-${Date.now()}`,
-            order_number: `CB-${maxNum + 1}`,
+            order_number: `RG-${maxNum + 1}`,
             customer_name: name,
             dining_mode: state.diningMode,
             items: lineItems.map((li) => ({
@@ -964,7 +964,7 @@
                 </div>
                 <div class="min-w-0">
                   <div class="flex items-center gap-2">
-                    <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white truncate">Campus<span class="text-red-500">Bite</span></h1>
+                    <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white truncate">Resto<span class="text-red-500">Go</span></h1>
                     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${state.settings.accepting_orders ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'}">
                       <span class="w-1.5 h-1.5 rounded-full ${state.settings.accepting_orders ? 'bg-emerald-400' : 'bg-amber-400'}"></span>
                       ${state.settings.accepting_orders ? 'Open' : 'Paused'}
@@ -1515,7 +1515,7 @@
                   <i data-lucide="store" class="w-5 h-5"></i>
                 </div>
                 <div>
-                  <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">CampusBite Owner</h1>
+                  <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">RestoGo Owner</h1>
                   <p class="text-xs text-slate-500">Simple kitchen & menu control</p>
                 </div>
               </div>
@@ -2121,3 +2121,4 @@
   </script>
 </body>
 </html>
+

@@ -1,11 +1,11 @@
-// Shared initial seed data for local fallback and owner-triggered demo reset.
+﻿// Shared initial seed data for local fallback and owner-triggered demo reset.
 
 const PLATFORM_FEE = 1;
 
 function getInitialSettings() {
   return {
     id: 1,
-    canteen_name: 'CampusBite Canteen',
+    canteen_name: 'RestoGo Canteen',
     accepting_orders: true,
     platform_fee: PLATFORM_FEE,
     updated_at: new Date().toISOString()
@@ -120,7 +120,7 @@ function getInitialOrders() {
   return [
     {
       id: 'ord-101',
-      order_number: 'CB-101',
+      order_number: 'RG-101',
       customer_name: 'Aarav Sharma',
       dining_mode: 'takeaway',
       items: [
@@ -140,7 +140,7 @@ function getInitialOrders() {
     },
     {
       id: 'ord-102',
-      order_number: 'CB-102',
+      order_number: 'RG-102',
       customer_name: 'Meera Nair',
       dining_mode: 'dine_in',
       items: [
@@ -160,7 +160,7 @@ function getInitialOrders() {
     },
     {
       id: 'ord-103',
-      order_number: 'CB-103',
+      order_number: 'RG-103',
       customer_name: 'Rohan Kulkarni',
       dining_mode: 'takeaway',
       items: [
@@ -179,7 +179,7 @@ function getInitialOrders() {
     },
     {
       id: 'ord-104',
-      order_number: 'CB-104',
+      order_number: 'RG-104',
       customer_name: 'Diya Menon',
       dining_mode: 'takeaway',
       items: [
@@ -206,3 +206,4 @@ module.exports = {
   getInitialMenu,
   getInitialOrders
 };
+
