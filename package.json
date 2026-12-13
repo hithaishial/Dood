@@ -1,0 +1,13 @@
+{
+  "name": "campusbite-college-canteen",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mobile-first college canteen web app prototype with Customer View and Owner Dashboard.",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js"
+  }
+}
