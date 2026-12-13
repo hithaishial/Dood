@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>RestoGo — College Canteen App</title>
   <meta name="description" content="Fast mobile ordering and simple kitchen dashboard for your college canteen." />
-  <meta name="theme-color" content="#dc2626" />
+  <meta name="theme-color" content="#0b0b0d" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -14,14 +14,32 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Bebas+Neue&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script>
     tailwind.config = {
       theme: {
         extend: {
-          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+          fontFamily: {
+            sans: ['Barlow', 'system-ui', '-apple-system', 'sans-serif'],
+            display: ['"Bebas Neue"', 'Barlow', 'sans-serif']
+          },
+          colors: {
+            red: {
+              50: '#fef2f2',
+              100: '#fde2e2',
+              200: '#fbc9ca',
+              300: '#f5a1a3',
+              400: '#e55c60',
+              500: '#c81e24',
+              600: '#b31217',
+              700: '#8f0e12',
+              800: '#730c10',
+              900: '#5c0b0e',
+              950: '#350507'
+            }
+          }
         }
       }
     };
@@ -802,8 +820,8 @@
       state.modal = {
         type: 'confirm', theme: 'light',
         title: 'Reset demo data?',
-        message: 'This restores the starter menu, sample orders, and opens the canteen for orders.',
-        confirmLabel: 'Yes, reset demo data', cancelLabel: 'Cancel', danger: true,
+        message: 'This will erase all current orders, custom menu edits, and pause settings, and restore the default RestoGo demo data.',
+        confirmLabel: 'Reset demo data', cancelLabel: 'Cancel', danger: true,
         onConfirm: performResetDemo
       };
       render();
@@ -875,18 +893,12 @@
       render();
     }
 
-    // --- Compact 1-Row Demo Access + Install App Bar ---
+    // --- Minimal Role Switcher + Install App Bar ---
     function renderDemoBar() {
       const isCust = state.role === 'customer';
       return `
-        <div class="w-full bg-zinc-950 border-b border-zinc-800 text-zinc-100 px-3 py-1.5">
-          <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-extrabold tracking-wide uppercase shrink-0">Demo access</span>
-              <span class="hidden sm:inline text-xs text-zinc-400 truncate">
-                ${APP_RUNTIME_MODE === 'standalone' ? 'Switch views (demo only, not secure login)' : 'Switch views • Owner requires passcode'}
-              </span>
-            </div>
+        <div class="w-full bg-[#0b0b0d] border-b border-zinc-800/80 text-zinc-100 px-3 py-1.5">
+          <div class="max-w-5xl mx-auto flex items-center justify-end gap-2">
             <div class="flex items-center gap-1.5 shrink-0">
               ${!isAppInstalled ? `
                 <button type="button" data-action="install-app"
@@ -916,6 +928,13 @@
     // --- Mobile-First Customer View ---
     function renderCustomerView() {
       const categories = ['All', ...Array.from(new Set(state.menu.map((m) => m.category)))];
+      const categoryThumbMap = {};
+      for (const item of state.menu) {
+        if (!categoryThumbMap[item.category] && item.image_url) {
+          categoryThumbMap[item.category] = item.image_url;
+        }
+      }
+
       const q = state.searchQuery.trim().toLowerCase();
       const filteredMenu = state.menu.filter((item) => {
         const matchCat = state.selectedCategory === 'All' || item.category === state.selectedCategory;
@@ -926,28 +945,29 @@
       const cartInfo = computeCartTotals();
       const trackedOrders = state.orders.filter((o) => state.myOrderIds.includes(o.id));
       const activeOrderCount = trackedOrders.filter((o) => ['new', 'confirmed', 'preparing', 'ready'].includes(o.status)).length;
+      const showFloatingCartBar = state.customerTab === 'menu' && cartInfo.totalQty > 0;
 
       return `
-        <div class="flex-1 bg-[#0b0b0d] text-zinc-100 ${cartInfo.totalQty > 0 ? 'pb-36 md:pb-28' : 'pb-24 md:pb-12'}">
+        <div class="flex-1 bg-[#0b0b0d] text-zinc-100 overflow-x-hidden ${showFloatingCartBar ? 'pb-44 md:pb-28' : 'pb-28 md:pb-16'}">
           <header class="sticky top-0 z-30 bg-[#0b0b0d]/95 backdrop-blur border-b border-zinc-800/80">
-            <div class="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
+            <div class="max-w-5xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
                 <div class="w-8 h-8 rounded-lg bg-red-600 flex items-center justify-center shrink-0">
                   <i data-lucide="flame" class="w-4 h-4 text-white"></i>
                 </div>
-                <h1 class="text-lg font-black tracking-tight text-white">Resto<span class="text-red-500">Go</span></h1>
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${state.settings.accepting_orders ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'}">
+                <h1 class="font-display text-2xl sm:text-[26px] leading-none tracking-wider text-white truncate">RESTO<span class="text-red-500">GO</span></h1>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${state.settings.accepting_orders ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'}">
                   <span class="w-1.5 h-1.5 rounded-full ${state.settings.accepting_orders ? 'bg-emerald-400' : 'bg-amber-400'}"></span>
                   ${state.settings.accepting_orders ? 'Open' : 'Paused'}
                 </span>
               </div>
 
-              <div class="flex items-center gap-2">
-                <div class="inline-flex md:hidden rounded-lg bg-zinc-900 p-0.5 border border-zinc-800">
+              <div class="flex items-center gap-2 shrink-0">
+                <div class="inline-flex rounded-lg bg-zinc-900 p-0.5 border border-zinc-800">
                   <button type="button" data-action="set-dining" data-mode="dine_in"
-                    class="px-2.5 py-1.5 rounded-md text-[11px] font-bold transition ${state.diningMode === 'dine_in' ? 'bg-red-600 text-white' : 'text-zinc-400'}">Dine-in</button>
+                    class="px-2.5 py-1.5 rounded-md text-[11px] sm:text-xs font-bold transition ${state.diningMode === 'dine_in' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-white'}">Dine-in</button>
                   <button type="button" data-action="set-dining" data-mode="takeaway"
-                    class="px-2.5 py-1.5 rounded-md text-[11px] font-bold transition ${state.diningMode === 'takeaway' ? 'bg-red-600 text-white' : 'text-zinc-400'}">Takeaway</button>
+                    class="px-2.5 py-1.5 rounded-md text-[11px] sm:text-xs font-bold transition ${state.diningMode === 'takeaway' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-white'}">Takeaway</button>
                 </div>
 
                 <nav class="hidden md:flex items-center gap-1 bg-zinc-900 p-1 rounded-xl border border-zinc-800">
@@ -955,6 +975,12 @@
                     class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition ${state.customerTab === 'menu' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-white'}">
                     <i data-lucide="book-open" class="w-4 h-4"></i>
                     <span>Menu</span>
+                  </button>
+                  <button type="button" data-action="customer-tab" data-tab="cart"
+                    class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition ${state.customerTab === 'cart' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-white'}">
+                    <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+                    <span>Cart</span>
+                    ${cartInfo.totalQty > 0 ? `<span class="px-1.5 py-0.5 text-[11px] rounded-full ${state.customerTab === 'cart' ? 'bg-white text-red-700' : 'bg-red-600 text-white'} font-bold">${cartInfo.totalQty}</span>` : ''}
                   </button>
                   <button type="button" data-action="customer-tab" data-tab="orders"
                     class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition ${state.customerTab === 'orders' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-white'}">
@@ -967,7 +993,7 @@
             </div>
           </header>
 
-          <main class="max-w-5xl mx-auto px-4 pt-3.5 sm:pt-5">
+          <main class="max-w-5xl mx-auto px-3 sm:px-4 pt-3.5 sm:pt-5">
             ${state.errorBanner ? `
               <div class="mb-3.5 p-3 rounded-xl bg-red-950/70 border border-red-800 text-red-200 text-xs sm:text-sm flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2 min-w-0"><i data-lucide="wifi-off" class="w-4 h-4 shrink-0"></i><span class="truncate">${esc(state.errorBanner)}</span></div>
@@ -986,44 +1012,53 @@
             ` : ''}
 
             ${state.customerTab === 'menu' ? `
-              <section class="mb-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-                <div>
-                  <h2 class="text-xl sm:text-2xl font-black tracking-tight text-white">Order fresh. Skip the queue.</h2>
-                  <p class="text-xs sm:text-sm text-zinc-400 mt-0.5">
-                    ${state.diningMode === 'takeaway' ? 'Takeaway selected — per-item packaging applies.' : 'Dine-in selected — zero packaging charges.'}
-                  </p>
-                </div>
-
-                <div class="hidden md:inline-flex items-center gap-1 bg-zinc-900 border border-zinc-800 rounded-xl p-1 shrink-0">
-                  <button type="button" data-action="set-dining" data-mode="dine_in"
-                    class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition ${state.diningMode === 'dine_in' ? 'bg-red-600 text-white' : 'text-zinc-300 hover:text-white'}">
-                    <i data-lucide="utensils-crossed" class="w-3.5 h-3.5"></i>
-                    <span>Dine-in</span>
-                  </button>
-                  <button type="button" data-action="set-dining" data-mode="takeaway"
-                    class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition ${state.diningMode === 'takeaway' ? 'bg-red-600 text-white' : 'text-zinc-300 hover:text-white'}">
-                    <i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i>
-                    <span>Takeaway</span>
-                  </button>
-                </div>
-              </section>
-
-              <section class="mb-4 space-y-2.5">
+              <section class="mb-4 space-y-3">
                 <div class="relative">
                   <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
                   <input id="menu-search-input" type="search" value="${esc(state.searchQuery)}"
                     placeholder="Search dosa, biryani, coffee..."
-                    class="w-full pl-10 pr-4 py-3 rounded-xl bg-zinc-900 border border-zinc-800 text-white placeholder-zinc-500 text-sm focus:outline-none focus:border-red-500" />
+                    class="w-full pl-10 pr-4 py-3 rounded-xl bg-zinc-900 border border-zinc-800 text-white placeholder-zinc-400 text-sm focus:outline-none focus:border-red-500" />
                 </div>
 
-                <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 -mx-4 px-4 sm:mx-0 sm:px-0">
-                  ${categories.map((cat) => `
-                    <button type="button" data-action="select-category" data-category="${esc(cat)}"
-                      class="whitespace-nowrap px-3.5 py-2 rounded-full text-xs font-semibold border transition ${state.selectedCategory === cat ? 'bg-red-600 border-red-600 text-white' : 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:text-white'}">
-                      ${esc(cat)}
-                    </button>
-                  `).join('')}
+                <!-- Large visual category showcase shelf (horizontal scroll on mobile, full-width grid on tablet/desktop) -->
+                <div class="pt-1">
+                  <div class="flex items-center justify-between mb-2.5">
+                    <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-zinc-400">Browse by category</h2>
+                    ${state.selectedCategory !== 'All' ? `<button type="button" data-action="select-category" data-category="All" class="text-xs font-bold text-red-400 hover:text-red-300">Show all</button>` : ''}
+                  </div>
+                  <div class="flex sm:grid sm:grid-cols-5 gap-3 sm:gap-4 overflow-x-auto no-scrollbar pb-2 -mx-3 px-3 sm:mx-0 sm:px-0" role="tablist" aria-label="Filter menu by dish category">
+                    ${categories.map((cat) => {
+                      const active = state.selectedCategory === cat;
+                      const thumb = categoryThumbMap[cat];
+                      const shortLabel = cat === 'Breakfast & Tiffin' ? 'Tiffin' : cat === 'Meals & Wraps' ? 'Meals' : cat === 'Quick Snacks' ? 'Snacks' : cat;
+                      const count = cat === 'All' ? state.menu.length : state.menu.filter((m) => m.category === cat).length;
+                      if (cat === 'All') {
+                        return `
+                          <button type="button" data-action="select-category" data-category="All" aria-label="All dishes"
+                            class="flex flex-col items-center shrink-0 w-[104px] sm:w-auto rounded-2xl p-2 transition text-center relative group ${active ? 'bg-red-600/15 border-2 border-red-600 shadow-lg shadow-black/50' : 'bg-[#15151a] border border-zinc-800 hover:border-zinc-600'}">
+                            <div class="w-full h-20 sm:h-24 rounded-xl flex flex-col items-center justify-center gap-1 ${active ? 'bg-red-600/20 text-white' : 'bg-zinc-900/90 text-zinc-300'}">
+                              <i data-lucide="layout-grid" class="w-8 h-8 ${active ? 'text-red-400' : 'text-zinc-300'}"></i>
+                            </div>
+                            <span class="mt-2 text-sm font-extrabold tracking-tight ${active ? 'text-white' : 'text-zinc-200'}">All</span>
+                            <span class="text-[11px] font-medium ${active ? 'text-red-300' : 'text-zinc-400'}">${count} items</span>
+                          </button>
+                        `;
+                      }
+                      return `
+                        <button type="button" data-action="select-category" data-category="${esc(cat)}" aria-label="${esc(cat)}"
+                          class="flex flex-col items-center shrink-0 w-[104px] sm:w-auto rounded-2xl p-2 transition text-center relative group ${active ? 'bg-red-600/15 border-2 border-red-600 shadow-lg shadow-black/50' : 'bg-[#15151a] border border-zinc-800 hover:border-zinc-600'}">
+                          <div class="w-full h-20 sm:h-24 rounded-xl overflow-hidden bg-zinc-900">
+                            ${thumb ? `<img src="${esc(thumb)}" alt="${esc(cat)}" class="w-full h-full object-cover transition duration-300 group-hover:scale-105" />` : `<div class="w-full h-full flex items-center justify-center text-zinc-300"><i data-lucide="utensils-crossed" class="w-7 h-7"></i></div>`}
+                          </div>
+                          <span class="mt-2 text-sm font-extrabold tracking-tight ${active ? 'text-white' : 'text-zinc-200'}">${esc(shortLabel)}</span>
+                          <span class="text-[11px] font-medium ${active ? 'text-red-300' : 'text-zinc-400'}">${count} ${count === 1 ? 'item' : 'items'}</span>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
                 </div>
+
+
               </section>
 
               ${state.loading ? `
@@ -1042,7 +1077,7 @@
                 <div class="text-center py-12 px-4 rounded-2xl bg-zinc-900/60 border border-zinc-800">
                   <i data-lucide="search-x" class="w-9 h-9 text-zinc-500 mx-auto mb-2.5"></i>
                   <h3 class="text-base font-bold text-white">No menu items match your search</h3>
-                  <button type="button" data-action="clear-search" class="mt-3.5 px-4 py-2.5 rounded-xl bg-red-600 text-white text-xs font-bold">Show full menu</button>
+                  <button type="button" data-action="clear-search" class="mt-3.5 min-h-[44px] px-5 py-2.5 rounded-xl bg-red-600 text-white text-sm font-bold">Show full menu</button>
                 </div>
               ` : `
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
@@ -1055,13 +1090,13 @@
                           <img src="${esc(item.image_url)}" alt="${esc(item.name)}"
                             class="w-full h-full object-cover card-img-zoom ${unavailable ? 'grayscale brightness-50' : ''}" />
                           <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent"></div>
-                          <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[10px] font-bold bg-black/75 text-zinc-200">${esc(item.category)}</span>
+                          <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[11px] font-bold bg-black/80 text-zinc-100">${esc(item.category)}</span>
                           ${unavailable ? `
                             <div class="absolute inset-0 flex items-center justify-center p-3">
                               <span class="px-3 py-1 rounded-full bg-black/85 border border-red-500/60 text-red-300 text-xs font-bold uppercase">Currently unavailable</span>
                             </div>
                           ` : `
-                            <span class="absolute bottom-2 left-2.5 flex items-center gap-1 text-[11px] font-medium text-zinc-200 bg-black/65 px-2 py-0.5 rounded-md">
+                            <span class="absolute bottom-2 left-2.5 flex items-center gap-1 text-[11px] font-semibold text-zinc-100 bg-black/75 px-2 py-0.5 rounded-md">
                               <i data-lucide="clock" class="w-3 h-3 text-red-400"></i>
                               <span>~${item.prep_minutes || 6} min</span>
                             </span>
@@ -1074,25 +1109,25 @@
                               <h3 class="text-base font-bold text-white leading-snug">${esc(item.name)}</h3>
                               <span class="text-base font-black text-white shrink-0">${formatRupees(item.price)}</span>
                             </div>
-                            <p class="text-xs text-zinc-400 mt-1 leading-relaxed line-clamp-2">${esc(item.description)}</p>
+                            <p class="text-xs sm:text-sm text-zinc-300 mt-1 leading-relaxed line-clamp-2">${esc(item.description)}</p>
                             ${item.packaging_charge > 0 && state.diningMode === 'takeaway' ? `
-                              <p class="text-[11px] text-amber-300 font-medium mt-1.5">+${formatRupees(item.packaging_charge)} takeaway packaging / item</p>
+                              <p class="text-xs text-amber-300 font-medium mt-1.5">+${formatRupees(item.packaging_charge)} takeaway packaging / item</p>
                             ` : ''}
                           </div>
 
                           <div class="pt-1">
                             ${unavailable ? `
-                              <button type="button" disabled class="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-zinc-800/80 text-zinc-500 text-sm font-semibold cursor-not-allowed flex items-center justify-center gap-1.5">
+                              <button type="button" disabled class="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-zinc-800/80 text-zinc-400 text-sm font-semibold cursor-not-allowed flex items-center justify-center gap-1.5">
                                 <i data-lucide="ban" class="w-4 h-4"></i>
                                 <span>Unavailable</span>
                               </button>
                             ` : qty > 0 ? `
                               <div class="flex items-center justify-between bg-red-600/15 border border-red-500/50 rounded-xl p-1">
-                                <button type="button" data-action="cart-dec" data-id="${esc(item.id)}" class="w-10 h-10 rounded-lg bg-zinc-900 text-white flex items-center justify-center" aria-label="Remove one ${esc(item.name)}">
+                                <button type="button" data-action="cart-dec" data-id="${esc(item.id)}" class="w-11 h-11 rounded-lg bg-zinc-900 text-white flex items-center justify-center" aria-label="Remove one ${esc(item.name)}">
                                   <i data-lucide="minus" class="w-4 h-4"></i>
                                 </button>
                                 <span class="text-sm font-extrabold text-white">${qty} in cart</span>
-                                <button type="button" data-action="cart-inc" data-id="${esc(item.id)}" class="w-10 h-10 rounded-lg bg-red-600 text-white flex items-center justify-center" aria-label="Add one more ${esc(item.name)}">
+                                <button type="button" data-action="cart-inc" data-id="${esc(item.id)}" class="w-11 h-11 rounded-lg bg-red-600 text-white flex items-center justify-center" aria-label="Add one more ${esc(item.name)}">
                                   <i data-lucide="plus" class="w-4 h-4"></i>
                                 </button>
                               </div>
@@ -1110,14 +1145,14 @@
                   }).join('')}
                 </div>
               `}
-            ` : renderCustomerOrdersTab(trackedOrders)}
+            ` : state.customerTab === 'cart' ? renderCustomerCartPage(cartInfo) : renderCustomerOrdersTab(trackedOrders)}
           </main>
 
-          ${cartInfo.totalQty > 0 ? `
+          ${showFloatingCartBar ? `
             <div class="fixed bottom-[68px] md:bottom-4 inset-x-0 z-30 px-3 pointer-events-none">
               <div class="max-w-xl mx-auto pointer-events-auto">
-                <button type="button" data-action="open-cart"
-                  class="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-red-600 hover:bg-red-500 text-white shadow-2xl shadow-black/70 transition">
+                <button type="button" data-action="customer-tab" data-tab="cart"
+                  class="w-full min-h-[52px] flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-red-600 hover:bg-red-500 text-white shadow-2xl shadow-black/70 transition">
                   <div class="flex items-center gap-2.5 text-left min-w-0">
                     <span class="px-2 py-0.5 rounded-lg bg-black/25 text-xs font-extrabold shrink-0">${cartInfo.totalQty}</span>
                     <div class="min-w-0">
@@ -1134,15 +1169,15 @@
             </div>
           ` : ''}
 
-          <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#121216]/95 backdrop-blur border-t border-zinc-800 safe-pb">
+          <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0b0b0d] border-t border-zinc-800/90 safe-pb">
             <div class="grid grid-cols-3 h-14 max-w-md mx-auto">
               <button type="button" data-action="customer-tab" data-tab="menu"
-                class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${state.customerTab === 'menu' && !state.cartOpen ? 'text-red-500' : 'text-zinc-400'}">
+                class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${state.customerTab === 'menu' ? 'text-red-500' : 'text-zinc-400'}">
                 <i data-lucide="book-open" class="w-5 h-5"></i>
                 <span>Menu</span>
               </button>
-              <button type="button" data-action="open-cart"
-                class="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${state.cartOpen ? 'text-red-500' : 'text-zinc-400'}">
+              <button type="button" data-action="customer-tab" data-tab="cart"
+                class="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${state.customerTab === 'cart' ? 'text-red-500' : 'text-zinc-400'}">
                 <div class="relative">
                   <i data-lucide="shopping-cart" class="w-5 h-5"></i>
                   ${cartInfo.totalQty > 0 ? `<span class="absolute -top-1.5 -right-2.5 px-1.5 rounded-full bg-red-600 text-white text-[10px] font-extrabold">${cartInfo.totalQty}</span>` : ''}
@@ -1150,7 +1185,7 @@
                 <span>Cart</span>
               </button>
               <button type="button" data-action="customer-tab" data-tab="orders"
-                class="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${state.customerTab === 'orders' && !state.cartOpen ? 'text-red-500' : 'text-zinc-400'}">
+                class="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${state.customerTab === 'orders' ? 'text-red-500' : 'text-zinc-400'}">
                 <div class="relative">
                   <i data-lucide="clock" class="w-5 h-5"></i>
                   ${activeOrderCount > 0 ? `<span class="absolute -top-1.5 -right-2.5 px-1.5 rounded-full bg-red-600 text-white text-[10px] font-extrabold">${activeOrderCount}</span>` : ''}
@@ -1159,8 +1194,6 @@
               </button>
             </div>
           </nav>
-
-          ${state.cartOpen ? renderCartDrawer(cartInfo) : ''}
         </div>
       `;
     }
@@ -1285,114 +1318,122 @@
       `;
     }
 
-    function renderCartDrawer(cartInfo) {
+    function renderCustomerCartPage(cartInfo) {
+      if (cartInfo.lineItems.length === 0) {
+        return `
+          <section class="max-w-xl mx-auto py-12 px-4 text-center rounded-2xl bg-[#15151a] border border-zinc-800">
+            <div class="w-14 h-14 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mx-auto mb-3.5">
+              <i data-lucide="shopping-cart" class="w-7 h-7 text-zinc-400"></i>
+            </div>
+            <h2 class="text-xl font-black text-white">Your cart is empty</h2>
+            <p class="text-sm text-zinc-400 mt-1.5">Add dishes from the menu to review your bill and place an order.</p>
+            <button type="button" data-action="customer-tab" data-tab="menu"
+              class="mt-5 min-h-[46px] px-6 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white text-sm font-extrabold inline-flex items-center gap-2">
+              <i data-lucide="book-open" class="w-4 h-4"></i>
+              <span>Browse menu</span>
+            </button>
+          </section>
+        `;
+      }
+
       return `
-        <div class="fixed inset-0 z-40 flex items-end md:items-stretch md:justify-end bg-black/75 backdrop-blur-sm">
-          <div class="w-full md:max-w-md bg-[#121216] border-t md:border-t-0 md:border-l border-zinc-800 rounded-t-3xl md:rounded-none max-h-[92vh] md:max-h-full md:h-full flex flex-col shadow-2xl">
-            <div class="w-10 h-1 rounded-full bg-zinc-700 mx-auto mt-2.5 md:hidden"></div>
-            <div class="px-4 py-3 border-b border-zinc-800 flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <i data-lucide="shopping-cart" class="w-5 h-5 text-red-500"></i>
-                <h2 class="text-base font-extrabold text-white">Your Cart</h2>
-              </div>
-              <button type="button" data-action="close-cart" class="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-zinc-800 text-zinc-200 text-xs font-semibold">
-                <i data-lucide="x" class="w-4 h-4"></i>
-                <span>Close</span>
+        <section class="max-w-2xl mx-auto space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-xl font-black text-white">Your Cart</h2>
+              <p class="text-xs sm:text-sm text-zinc-400">${cartInfo.totalQty} ${cartInfo.totalQty === 1 ? 'item' : 'items'} ready to order</p>
+            </div>
+            <button type="button" data-action="customer-tab" data-tab="menu"
+              class="min-h-[40px] px-3.5 py-2 rounded-xl bg-zinc-900 border border-zinc-700 hover:border-zinc-500 text-zinc-200 text-xs font-bold flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Add more</span>
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-[#15151a] border border-zinc-800 p-4 space-y-3">
+            <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400">Order type</label>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button type="button" data-action="set-dining" data-mode="dine_in"
+                class="min-h-[46px] flex items-center justify-center gap-2 py-2.5 rounded-xl border text-sm font-bold transition ${state.diningMode === 'dine_in' ? 'bg-red-600 border-red-500 text-white' : 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:text-white'}">
+                <i data-lucide="utensils-crossed" class="w-4 h-4"></i><span>Dine-in</span>
+              </button>
+              <button type="button" data-action="set-dining" data-mode="takeaway"
+                class="min-h-[46px] flex items-center justify-center gap-2 py-2.5 rounded-xl border text-sm font-bold transition ${state.diningMode === 'takeaway' ? 'bg-red-600 border-red-500 text-white' : 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:text-white'}">
+                <i data-lucide="shopping-bag" class="w-4 h-4"></i><span>Takeaway</span>
               </button>
             </div>
-
-            ${cartInfo.lineItems.length === 0 ? `
-              <div class="flex-1 flex flex-col items-center justify-center p-8 text-center">
-                <i data-lucide="shopping-bag" class="w-10 h-10 text-zinc-600 mb-3"></i>
-                <p class="text-base font-bold text-white">Your cart is empty</p>
-                <p class="text-xs text-zinc-400 mt-1">Add dishes from the menu to place an order.</p>
-                <button type="button" data-action="close-cart" class="mt-4 px-5 py-2.5 rounded-xl bg-red-600 text-white text-sm font-bold">Browse menu</button>
-              </div>
-            ` : `
-              <div class="flex-1 overflow-y-auto p-4 space-y-4">
-                <div>
-                  <label class="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Order type</label>
-                  <div class="grid grid-cols-2 gap-2">
-                    <button type="button" data-action="set-dining" data-mode="dine_in"
-                      class="min-h-[44px] flex items-center justify-center gap-1.5 py-2.5 rounded-xl border text-sm font-bold ${state.diningMode === 'dine_in' ? 'bg-red-600 border-red-500 text-white' : 'bg-zinc-900 border-zinc-800 text-zinc-300'}">
-                      <i data-lucide="utensils-crossed" class="w-4 h-4"></i><span>Dine-in</span>
-                    </button>
-                    <button type="button" data-action="set-dining" data-mode="takeaway"
-                      class="min-h-[44px] flex items-center justify-center gap-1.5 py-2.5 rounded-xl border text-sm font-bold ${state.diningMode === 'takeaway' ? 'bg-red-600 border-red-500 text-white' : 'bg-zinc-900 border-zinc-800 text-zinc-300'}">
-                      <i data-lucide="shopping-bag" class="w-4 h-4"></i><span>Takeaway</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div class="space-y-2.5">
-                  ${cartInfo.lineItems.map((li) => `
-                    <div class="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800 flex items-center justify-between gap-2">
-                      <div class="min-w-0">
-                        <p class="text-sm font-bold text-white truncate">${esc(li.name)}</p>
-                        <p class="text-xs text-zinc-400 mt-0.5">${formatRupees(li.price)} × ${li.qty} = ${formatRupees(li.lineSub)}</p>
-                        ${state.diningMode === 'takeaway' && li.packaging_charge > 0 ? `<p class="text-[11px] text-amber-300 mt-0.5">Packaging: ${formatRupees(li.packaging_charge)} × ${li.qty} = ${formatRupees(li.linePkg)}</p>` : ''}
-                      </div>
-                      <div class="flex items-center gap-1 shrink-0">
-                        <button type="button" data-action="cart-dec" data-id="${esc(li.id)}" class="w-9 h-9 rounded-lg bg-zinc-800 text-white flex items-center justify-center" aria-label="Decrease ${esc(li.name)}"><i data-lucide="minus" class="w-4 h-4"></i></button>
-                        <span class="w-6 text-center text-sm font-bold text-white">${li.qty}</span>
-                        <button type="button" data-action="cart-inc" data-id="${esc(li.id)}" class="w-9 h-9 rounded-lg bg-red-600 text-white flex items-center justify-center" aria-label="Increase ${esc(li.name)}"><i data-lucide="plus" class="w-4 h-4"></i></button>
-                        <button type="button" data-action="cart-remove" data-id="${esc(li.id)}" class="ml-1 text-[11px] text-zinc-400 hover:text-red-400 px-1.5 py-2">Remove</button>
-                      </div>
-                    </div>
-                  `).join('')}
-                </div>
-
-                <div>
-                  <label for="customer-name-input" class="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Your name (for pickup callout)</label>
-                  <input id="customer-name-input" type="text" value="${esc(state.customerName)}" placeholder="e.g., Priya Nair"
-                    class="w-full px-3.5 py-3 rounded-xl bg-zinc-900 border border-zinc-700 text-white placeholder-zinc-500 text-sm focus:outline-none focus:border-red-500" />
-                </div>
-
-                <div>
-                  <label class="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Demo payment method</label>
-                  <div class="space-y-2">
-                    ${[
-                      { id: 'upi_sim', title: 'UPI (Simulated demo)', desc: 'Simulated instant payment — no UPI PIN collected', icon: 'smartphone' },
-                      { id: 'card_sim', title: 'Credit / Debit Card (Simulated demo)', desc: 'Simulated demo only — no card details collected', icon: 'credit-card' },
-                      { id: 'cash_at_takeaway', title: 'Cash at takeaway (CAT)', desc: 'Pay cash at counter (unpaid until owner marks received)', icon: 'banknote' }
-                    ].map((opt) => `
-                      <button type="button" data-action="set-payment" data-method="${opt.id}"
-                        class="w-full text-left p-3 rounded-xl border transition flex items-start gap-2.5 ${state.paymentMethod === opt.id ? 'bg-red-600/15 border-red-500 text-white' : 'bg-zinc-900 border-zinc-800 text-zinc-300'}">
-                        <i data-lucide="${opt.icon}" class="w-4 h-4 mt-0.5 shrink-0 ${state.paymentMethod === opt.id ? 'text-red-400' : 'text-zinc-400'}"></i>
-                        <div class="min-w-0">
-                          <p class="text-xs sm:text-sm font-bold">${opt.title}</p>
-                          <p class="text-[11px] text-zinc-400">${opt.desc}</p>
-                        </div>
-                      </button>
-                    `).join('')}
-                  </div>
-                  <p class="text-[11px] text-zinc-400 mt-2 p-2.5 rounded-lg bg-zinc-900/80 border border-zinc-800">
-                    Prototype only: Online payments are simulated. No real money is charged and no card/UPI details are stored.
-                  </p>
-                </div>
-
-                <div class="p-3.5 rounded-2xl bg-black/70 border border-zinc-800 space-y-1.5 text-sm">
-                  <p class="text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1">Bill breakdown</p>
-                  <div class="flex justify-between text-zinc-300"><span>Item subtotal</span><span class="font-semibold">${formatRupees(cartInfo.subtotal)}</span></div>
-                  ${state.diningMode === 'takeaway' ? `<div class="flex justify-between text-amber-300"><span>Takeaway packaging</span><span class="font-semibold">${formatRupees(cartInfo.packagingTotal)}</span></div>` : ''}
-                  <div class="flex justify-between items-start text-zinc-300">
-                    <div><span>Platform fee</span><p class="text-[11px] text-zinc-500">Supports the ordering service</p></div>
-                    <span class="font-semibold">${formatRupees(cartInfo.platformFee)}</span>
-                  </div>
-                  <div class="pt-2 mt-1.5 border-t border-zinc-800 flex justify-between text-base font-black text-white"><span>Total</span><span>${formatRupees(cartInfo.total)}</span></div>
-                </div>
-              </div>
-
-              <div class="p-4 border-t border-zinc-800 bg-[#0e0e12] safe-pb">
-                <button type="button" data-action="place-order" ${state.submitting || !state.settings.accepting_orders ? 'disabled' : ''}
-                  class="w-full min-h-[48px] py-3.5 px-4 rounded-xl bg-red-600 hover:bg-red-500 disabled:bg-zinc-700 disabled:text-zinc-400 text-white font-extrabold text-sm flex items-center justify-center gap-2">
-                  <i data-lucide="check-circle" class="w-5 h-5"></i>
-                  <span>${state.submitting ? 'Placing order...' : !state.settings.accepting_orders ? 'Canteen is paused' : `Place order • ${formatRupees(cartInfo.total)}`}</span>
-                </button>
-              </div>
-            `}
+            <p class="text-xs text-zinc-400">
+              ${state.diningMode === 'takeaway' ? 'Per-item takeaway packaging charges are included in your bill below.' : 'No packaging charges for dine-in orders.'}
+            </p>
           </div>
-        </div>
+
+          <div class="rounded-2xl bg-[#15151a] border border-zinc-800 p-4 space-y-2.5">
+            <p class="text-xs font-bold uppercase tracking-wider text-zinc-400">Items</p>
+            ${cartInfo.lineItems.map((li) => `
+              <div class="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="text-sm font-bold text-white truncate">${esc(li.name)}</p>
+                  <p class="text-xs text-zinc-300 mt-0.5">${formatRupees(li.price)} × ${li.qty} = ${formatRupees(li.lineSub)}</p>
+                  ${state.diningMode === 'takeaway' && li.packaging_charge > 0 ? `<p class="text-xs text-amber-300 mt-0.5">Packaging: ${formatRupees(li.packaging_charge)} × ${li.qty} = ${formatRupees(li.linePkg)}</p>` : ''}
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" data-action="cart-dec" data-id="${esc(li.id)}" class="w-10 h-10 rounded-lg bg-zinc-800 text-white flex items-center justify-center" aria-label="Decrease ${esc(li.name)}"><i data-lucide="minus" class="w-4 h-4"></i></button>
+                  <span class="w-7 text-center text-sm font-bold text-white">${li.qty}</span>
+                  <button type="button" data-action="cart-inc" data-id="${esc(li.id)}" class="w-10 h-10 rounded-lg bg-red-600 text-white flex items-center justify-center" aria-label="Increase ${esc(li.name)}"><i data-lucide="plus" class="w-4 h-4"></i></button>
+                  <button type="button" data-action="cart-remove" data-id="${esc(li.id)}" class="ml-1 text-xs text-zinc-400 hover:text-red-400 px-2 py-2 font-semibold">Remove</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="rounded-2xl bg-[#15151a] border border-zinc-800 p-4 space-y-4">
+            <div>
+              <label for="customer-name-input" class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Your name (for pickup callout)</label>
+              <input id="customer-name-input" type="text" value="${esc(state.customerName)}" placeholder="e.g., Priya Nair"
+                class="w-full px-3.5 py-3 rounded-xl bg-zinc-900 border border-zinc-700 text-white placeholder-zinc-400 text-sm focus:outline-none focus:border-red-500" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Demo payment method</label>
+              <div class="space-y-2">
+                ${[
+                  { id: 'upi_sim', title: 'UPI (Simulated demo)', desc: 'Simulated instant payment — no UPI PIN collected', icon: 'smartphone' },
+                  { id: 'card_sim', title: 'Credit / Debit Card (Simulated demo)', desc: 'Simulated demo only — no card details collected', icon: 'credit-card' },
+                  { id: 'cash_at_takeaway', title: 'Cash at takeaway (CAT)', desc: 'Pay cash at counter (unpaid until owner marks received)', icon: 'banknote' }
+                ].map((opt) => `
+                  <button type="button" data-action="set-payment" data-method="${opt.id}"
+                    class="w-full min-h-[52px] text-left p-3.5 rounded-xl border transition flex items-start gap-2.5 ${state.paymentMethod === opt.id ? 'bg-red-600/15 border-red-500 text-white' : 'bg-zinc-900 border-zinc-800 text-zinc-300'}">
+                    <i data-lucide="${opt.icon}" class="w-4 h-4 mt-0.5 shrink-0 ${state.paymentMethod === opt.id ? 'text-red-400' : 'text-zinc-400'}"></i>
+                    <div class="min-w-0">
+                      <p class="text-sm font-bold">${opt.title}</p>
+                      <p class="text-xs text-zinc-400 mt-0.5">${opt.desc}</p>
+                    </div>
+                  </button>
+                `).join('')}
+              </div>
+              <p class="text-xs text-zinc-300 mt-2.5 p-3 rounded-xl bg-zinc-900/90 border border-zinc-800">
+                Prototype only: Online payments are simulated. No real money is charged and no card/UPI details are collected or stored.
+              </p>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-black/70 border border-zinc-800 space-y-2 text-sm">
+              <p class="text-xs font-bold uppercase tracking-wider text-zinc-400">Bill breakdown</p>
+              <div class="flex justify-between text-zinc-200"><span>Item subtotal</span><span class="font-semibold">${formatRupees(cartInfo.subtotal)}</span></div>
+              ${state.diningMode === 'takeaway' ? `<div class="flex justify-between text-amber-300"><span>Takeaway packaging</span><span class="font-semibold">${formatRupees(cartInfo.packagingTotal)}</span></div>` : ''}
+              <div class="flex justify-between items-start text-zinc-200">
+                <div><span>Platform fee</span><p class="text-xs text-zinc-400">Supports the ordering service</p></div>
+                <span class="font-semibold">${formatRupees(cartInfo.platformFee)}</span>
+              </div>
+              <div class="pt-2.5 mt-1.5 border-t border-zinc-800 flex justify-between text-base font-black text-white"><span>Total</span><span>${formatRupees(cartInfo.total)}</span></div>
+            </div>
+
+            <button type="button" data-action="place-order" ${state.submitting || !state.settings.accepting_orders ? 'disabled' : ''}
+              class="w-full min-h-[52px] py-3.5 px-4 rounded-xl bg-red-600 hover:bg-red-500 disabled:bg-zinc-700 disabled:text-zinc-400 text-white font-extrabold text-base flex items-center justify-center gap-2 shadow-lg">
+              <i data-lucide="check-circle" class="w-5 h-5"></i>
+              <span>${state.submitting ? 'Placing order...' : !state.settings.accepting_orders ? 'Canteen is paused' : `Place order • ${formatRupees(cartInfo.total)}`}</span>
+            </button>
+          </div>
+        </section>
       `;
     }
 
@@ -1492,10 +1533,15 @@
                   <p class="text-lg sm:text-xl font-black text-slate-900 leading-tight">${formatRupees(todaySales)} <span class="text-xs font-semibold text-slate-500">(${todaysValidOrders.length} ${todaysValidOrders.length === 1 ? 'order' : 'orders'})</span></p>
                 </div>
                 <span class="hidden sm:inline-block h-7 w-px bg-slate-200"></span>
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${state.settings.accepting_orders ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-100 text-amber-900 border border-amber-300'}">
-                  <span class="w-2 h-2 rounded-full ${state.settings.accepting_orders ? 'bg-emerald-500' : 'bg-amber-500'}"></span>
-                  ${state.settings.accepting_orders ? 'Open' : 'Paused'}
-                </span>
+                <div class="min-w-0">
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold ${state.settings.accepting_orders ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-100 text-amber-900 border border-amber-300'}">
+                    <span class="w-2 h-2 rounded-full ${state.settings.accepting_orders ? 'bg-emerald-500' : 'bg-amber-500'}"></span>
+                    ${state.settings.accepting_orders ? 'Open for orders' : 'Orders paused'}
+                  </span>
+                  <p class="text-[11px] text-slate-600 mt-0.5">
+                    ${state.settings.accepting_orders ? 'Customers can place new orders.' : 'Customers see a pause notice and cannot order.'}
+                  </p>
+                </div>
               </div>
 
               <button type="button" data-action="toggle-pause" ${state.submitting ? 'disabled' : ''}
@@ -1892,7 +1938,7 @@
       switch (action) {
         case 'install-app': handleInstallApp(); break;
         case 'switch-role': state.role = btn.dataset.role; state.cartOpen = false; state.modal = null; render(); break;
-        case 'customer-tab': state.customerTab = btn.dataset.tab; state.cartOpen = false; render(); break;
+        case 'customer-tab': state.customerTab = btn.dataset.tab; window.scrollTo(0, 0); render(); break;
         case 'owner-tab': state.ownerTab = btn.dataset.tab; render(); break;
         case 'toggle-closed': state.showClosedOrders = !state.showClosedOrders; render(); break;
         case 'dismiss-placed': state.justPlacedOrderId = null; render(); break;
@@ -1902,8 +1948,8 @@
         case 'cart-inc': setCartQty(btn.dataset.id, 1); break;
         case 'cart-dec': setCartQty(btn.dataset.id, -1); break;
         case 'cart-remove': removeFromCart(btn.dataset.id); break;
-        case 'open-cart': state.cartOpen = true; render(); break;
-        case 'close-cart': state.cartOpen = false; render(); break;
+        case 'open-cart': state.customerTab = 'cart'; window.scrollTo(0, 0); render(); break;
+        case 'close-cart': state.customerTab = 'menu'; window.scrollTo(0, 0); render(); break;
         case 'set-payment': state.paymentMethod = btn.dataset.method; render(); break;
         case 'place-order': placeOrder(); break;
         case 'cancel-order': requestCancelOrder(btn.dataset.id); break;
@@ -1942,7 +1988,7 @@
 
     if (APP_RUNTIME_MODE !== 'standalone') {
       setInterval(() => {
-        if (!state.modal && !state.cartOpen && !state.submitting) loadState(true);
+        if (!state.modal && state.customerTab !== 'cart' && !state.submitting) loadState(true);
       }, 4000);
     }
   </script>
