@@ -52,15 +52,50 @@
     const LOCAL_ORDERS_KEY = 'restogo_my_order_ids_v1';
     const PLATFORM_FEE = 1;
 
-    // PWA install prompt holder
+    // PWA install prompt holder & robust installed-state detection
+    const PWA_INSTALLED_KEY = 'restogo_pwa_installed_v1';
     let deferredInstallPrompt = null;
-    const isStandaloneApp =
-      window.matchMedia('(display-mode: standalone)').matches ||
-      window.navigator.standalone === true;
+
+    function detectStandaloneDisplay() {
+      return (
+        window.matchMedia('(display-mode: standalone)').matches ||
+        window.matchMedia('(display-mode: fullscreen)').matches ||
+        window.matchMedia('(display-mode: minimal-ui)').matches ||
+        window.matchMedia('(display-mode: window-controls-overlay)').matches ||
+        window.navigator.standalone === true ||
+        document.referrer.startsWith('android-app://')
+      );
+    }
+
+    function readInstalledFlag() {
+      try { return localStorage.getItem(PWA_INSTALLED_KEY) === '1'; } catch { return false; }
+    }
+
+    function writeInstalledFlag(installed) {
+      try {
+        if (installed) localStorage.setItem(PWA_INSTALLED_KEY, '1');
+        else localStorage.removeItem(PWA_INSTALLED_KEY);
+      } catch {}
+    }
+
+    let isAppInstalled = detectStandaloneDisplay() || readInstalledFlag();
+    if (detectStandaloneDisplay()) writeInstalledFlag(true);
 
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredInstallPrompt = e;
+      // Browser fired install prompt -> app is not currently installed
+      if (!detectStandaloneDisplay()) {
+        isAppInstalled = false;
+        writeInstalledFlag(false);
+      }
+      render();
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      isAppInstalled = true;
+      writeInstalledFlag(true);
       render();
     });
 
@@ -469,6 +504,8 @@
         const result = await deferredInstallPrompt.userChoice.catch(() => null);
         deferredInstallPrompt = null;
         if (result && result.outcome === 'accepted') {
+          isAppInstalled = true;
+          writeInstalledFlag(true);
           showToast('RestoGo installed on your home screen!', 'success');
         }
         render();
@@ -851,7 +888,7 @@
               </span>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-              ${!isStandaloneApp ? `
+              ${!isAppInstalled ? `
                 <button type="button" data-action="install-app"
                   class="flex items-center gap-1 px-2 py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-[11px] font-bold transition">
                   <i data-lucide="download" class="w-3 h-3 text-red-400"></i>
