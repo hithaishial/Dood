@@ -20,6 +20,7 @@ module.exports = async function handler(req, res) {
       const order = await updateOrder({
         orderId: body.orderId,
         action: body.action,
+        items: body.items,
         isOwner: isOwnerAuthenticated(req)
       });
       return sendJson(res, 200, { order });

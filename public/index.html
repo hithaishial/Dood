@@ -322,6 +322,7 @@
       paymentMethod: 'upi_sim',
       myOrderIds: [],
       justPlacedOrderId: null,
+      orderAdjustments: {},
       settings: { canteen_name: 'RestoGo Canteen', accepting_orders: true, platform_fee: 1 },
       menu: [],
       orders: [],
@@ -621,6 +622,124 @@
         showToast(`Order ${createdOrder.order_number} placed! Sent to the kitchen.`, 'success');
       } catch (err) {
         showToast(err.message || 'Could not place your order.', 'error');
+      } finally {
+        state.submitting = false;
+        render();
+      }
+    }
+
+    function openEditOrder(orderId) {
+      const order = state.orders.find((o) => o.id === orderId);
+      if (!order) return;
+      if (order.status !== 'new') {
+        showToast('Editing is no longer available because the canteen has accepted your order.', 'error');
+        return;
+      }
+      const draftCart = {};
+      for (const it of order.items) {
+        const key = it.itemId || (state.menu.find((m) => m.name === it.name) || {}).id;
+        if (key) draftCart[key] = (draftCart[key] || 0) + Number(it.qty || 1);
+      }
+      state.modal = {
+        type: 'edit_order',
+        orderId: order.id,
+        orderNumber: order.order_number,
+        diningMode: order.dining_mode,
+        paymentMethod: order.payment_method,
+        paymentStatus: order.payment_status,
+        originalTotal: Number(order.total || 0),
+        draftCart
+      };
+      render();
+    }
+
+    function computeEditOrderBill(modal) {
+      let subtotal = 0;
+      let packagingTotal = 0;
+      const lineItems = [];
+      for (const [id, qty] of Object.entries(modal.draftCart || {})) {
+        if (qty <= 0) continue;
+        const item = state.menu.find((m) => m.id === id);
+        if (!item) continue;
+        const lineSub = Number(item.price) * qty;
+        const linePkg = modal.diningMode === 'takeaway' ? Number(item.packaging_charge || 0) * qty : 0;
+        subtotal += lineSub;
+        packagingTotal += linePkg;
+        lineItems.push({ ...item, qty, lineSub, linePkg });
+      }
+      const platformFee = lineItems.length > 0 ? PLATFORM_FEE : 0;
+      const newTotal = lineItems.length > 0 ? subtotal + packagingTotal + platformFee : 0;
+      const isPrepaid = modal.paymentStatus === 'paid_simulated' || modal.paymentStatus === 'cash_received';
+      const alreadyPaid = isPrepaid ? Number(modal.originalTotal || 0) : 0;
+      const diff = newTotal - Number(modal.originalTotal || 0);
+      const extraToPay = isPrepaid && diff > 0 ? diff : 0;
+      const refundAmount = isPrepaid && diff < 0 ? Math.abs(diff) : 0;
+      return { lineItems, subtotal, packagingTotal, platformFee, newTotal, isPrepaid, alreadyPaid, diff, extraToPay, refundAmount };
+    }
+
+    function adjustEditQty(itemId, delta) {
+      if (!state.modal || state.modal.type !== 'edit_order') return;
+      const item = state.menu.find((m) => m.id === itemId);
+      if (delta > 0 && (!item || !item.is_available)) {
+        showToast('This item is currently unavailable.', 'error');
+        return;
+      }
+      const next = (state.modal.draftCart[itemId] || 0) + delta;
+      if (next <= 0) delete state.modal.draftCart[itemId];
+      else state.modal.draftCart[itemId] = Math.min(25, next);
+      render();
+    }
+
+    async function submitEditOrder() {
+      if (!state.modal || state.modal.type !== 'edit_order' || state.submitting) return;
+      const modal = state.modal;
+      const bill = computeEditOrderBill(modal);
+      if (bill.lineItems.length === 0) {
+        showToast('Keep at least one item in your order, or cancel the order instead.', 'error');
+        return;
+      }
+      const itemsPayload = bill.lineItems.map((li) => ({ itemId: li.id, qty: li.qty }));
+      state.submitting = true;
+      render();
+      try {
+        if (APP_RUNTIME_MODE === 'standalone') {
+          const order = state.orders.find((o) => o.id === modal.orderId);
+          if (!order) throw new Error('Order not found.');
+          if (order.status !== 'new') throw new Error('Editing is no longer available because the canteen has accepted your order.');
+          order.items = bill.lineItems.map((li) => ({
+            itemId: li.id,
+            name: li.name,
+            qty: li.qty,
+            unitPrice: Number(li.price),
+            packagingCharge: Number(li.packaging_charge || 0)
+          }));
+          order.subtotal = bill.subtotal;
+          order.packaging_total = bill.packagingTotal;
+          order.platform_fee = bill.platformFee;
+          order.total = bill.newTotal;
+          order.updated_at = new Date().toISOString();
+          persistStandalone();
+        } else {
+          await apiRequest('/api/orders', {
+            method: 'PATCH',
+            body: JSON.stringify({ orderId: modal.orderId, action: 'edit_items', items: itemsPayload })
+          });
+          await loadState(true);
+        }
+
+        if (bill.extraToPay > 0) {
+          state.orderAdjustments[modal.orderId] = { type: 'extra_paid', amount: bill.extraToPay };
+          showToast(`Order ${modal.orderNumber} updated! Extra ${formatRupees(bill.extraToPay)} paid (simulated demo).`, 'success');
+        } else if (bill.refundAmount > 0) {
+          state.orderAdjustments[modal.orderId] = { type: 'refunded', amount: bill.refundAmount };
+          showToast(`Order ${modal.orderNumber} updated! ${formatRupees(bill.refundAmount)} refunded (simulated demo).`, 'success');
+        } else {
+          state.orderAdjustments[modal.orderId] = { type: 'updated', amount: bill.newTotal };
+          showToast(`Order ${modal.orderNumber} updated!`, 'success');
+        }
+        state.modal = null;
+      } catch (err) {
+        showToast(err.message || 'Could not update order.', 'error');
       } finally {
         state.submitting = false;
         render();
@@ -1293,19 +1412,38 @@
                     <div class="flex justify-between text-xs text-zinc-400"><span>Platform fee (supports ordering service)</span><span>${formatRupees(order.platform_fee)}</span></div>
                   </div>
 
+                  ${state.orderAdjustments[order.id] && state.orderAdjustments[order.id].type === 'refunded' ? `
+                    <div class="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 text-xs font-semibold flex items-center gap-2">
+                      <i data-lucide="rotate-ccw" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                      <span>Order edited — ${formatRupees(state.orderAdjustments[order.id].amount)} refunded (simulated demo).</span>
+                    </div>
+                  ` : state.orderAdjustments[order.id] && state.orderAdjustments[order.id].type === 'extra_paid' ? `
+                    <div class="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs font-semibold flex items-center gap-2">
+                      <i data-lucide="check-circle-2" class="w-4 h-4 text-amber-400 shrink-0"></i>
+                      <span>Order edited — extra ${formatRupees(state.orderAdjustments[order.id].amount)} paid (simulated demo).</span>
+                    </div>
+                  ` : ''}
+
                   ${!isStopped ? `
-                    <div class="pt-2.5 border-t border-zinc-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="pt-3 border-t border-zinc-800/80 space-y-2">
                       ${canCancel ? `
-                        <p class="text-[11px] text-zinc-400">You can cancel until the canteen accepts your order.</p>
-                        <button type="button" data-action="cancel-order" data-id="${esc(order.id)}" ${state.submitting ? 'disabled' : ''}
-                          class="min-h-[40px] px-4 py-2 rounded-xl border border-red-500/60 text-red-400 hover:bg-red-600 hover:text-white text-xs font-bold flex items-center justify-center gap-1.5">
-                          <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                          <span>Cancel order</span>
-                        </button>
+                        <div class="grid grid-cols-2 gap-2.5">
+                          <button type="button" data-action="edit-order" data-id="${esc(order.id)}" ${state.submitting ? 'disabled' : ''}
+                            class="min-h-[42px] px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5">
+                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                            <span>Edit order</span>
+                          </button>
+                          <button type="button" data-action="cancel-order" data-id="${esc(order.id)}" ${state.submitting ? 'disabled' : ''}
+                            class="min-h-[42px] px-4 py-2 rounded-xl border border-red-500/60 text-red-400 hover:bg-red-600 hover:text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            <span>Cancel order</span>
+                          </button>
+                        </div>
+                        <p class="text-[11px] sm:text-xs text-zinc-400 text-center">You can edit or cancel this order until the canteen accepts it.</p>
                       ` : `
-                        <p class="text-[11px] text-zinc-400 flex items-center gap-1.5">
+                        <p class="text-xs text-zinc-400 flex items-center gap-1.5">
                           <i data-lucide="lock" class="w-3.5 h-3.5 text-zinc-500 shrink-0"></i>
-                          <span>Cancellation is no longer available because the canteen has accepted your order.</span>
+                          <span>Editing and cancellation are no longer available because the canteen has accepted your order.</span>
                         </p>
                       `}
                     </div>
@@ -1685,10 +1823,6 @@
                         class="min-h-[48px] px-6 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white font-extrabold text-sm sm:text-base shadow-sm flex items-center gap-1.5">
                         <i data-lucide="check" class="w-4 h-4"></i><span>Accept order</span>
                       </button>
-                      <button type="button" data-action="decline-order" data-id="${esc(order.id)}" ${state.submitting ? 'disabled' : ''}
-                        class="min-h-[48px] px-4 py-2.5 rounded-xl border-2 border-slate-300 bg-white hover:border-red-300 hover:text-red-700 disabled:opacity-60 text-slate-700 font-bold text-sm flex items-center gap-1.5">
-                        <i data-lucide="x" class="w-4 h-4"></i><span>Decline order</span>
-                      </button>
                     ` : ''}
                     ${isAccepted ? `
                       <button type="button" data-action="order-action" data-id="${esc(order.id)}" data-op="mark_ready" ${state.submitting ? 'disabled' : ''}
@@ -1715,7 +1849,7 @@
         <div class="pt-2">
           <button type="button" data-action="toggle-closed"
             class="w-full py-2.5 px-4 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100 flex items-center justify-between">
-            <span>Declined & cancelled (${closedOrders.length})</span>
+            <span>Cancelled orders (${closedOrders.length})</span>
             <i data-lucide="${state.showClosedOrders ? 'chevron-up' : 'chevron-down'}" class="w-4 h-4"></i>
           </button>
           ${state.showClosedOrders ? `
@@ -1822,6 +1956,119 @@
               <div class="mt-5 flex justify-end gap-2">
                 <button type="button" data-action="close-modal" class="min-h-[42px] px-4 py-2 rounded-xl font-bold text-sm border ${isDark ? 'border-zinc-700 bg-zinc-800 text-zinc-200' : 'border-slate-300 bg-white text-slate-700'}">${esc(state.modal.cancelLabel || 'Cancel')}</button>
                 <button type="button" data-action="confirm-modal" class="min-h-[42px] px-4 py-2 rounded-xl font-bold text-sm text-white ${state.modal.danger ? 'bg-red-600' : 'bg-emerald-600'}">${esc(state.modal.confirmLabel || 'Confirm')}</button>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (state.modal.type === 'edit_order') {
+        const m = state.modal;
+        const bill = computeEditOrderBill(m);
+        const availableMenu = state.menu.filter((it) => it.is_available);
+        const inDraftIds = new Set(Object.keys(m.draftCart || {}));
+        const sortedMenu = [
+          ...availableMenu.filter((it) => inDraftIds.has(it.id)),
+          ...availableMenu.filter((it) => !inDraftIds.has(it.id))
+        ];
+
+        const ctaLabel = state.submitting
+          ? 'Updating order...'
+          : bill.lineItems.length === 0
+            ? 'Add at least 1 item'
+            : bill.extraToPay > 0
+              ? `Pay extra ${formatRupees(bill.extraToPay)} (demo) & update`
+              : bill.refundAmount > 0
+                ? `Update order & refund ${formatRupees(bill.refundAmount)} (demo)`
+                : 'Save updated order';
+
+        root.innerHTML = `
+          <div class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+            <div class="w-full sm:max-w-lg bg-[#121216] text-zinc-100 rounded-t-3xl sm:rounded-2xl border-t sm:border border-zinc-800 shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+              <div class="px-4 py-3.5 border-b border-zinc-800 flex items-center justify-between gap-2 shrink-0">
+                <div>
+                  <h3 class="text-base font-extrabold text-white">Edit Order ${esc(m.orderNumber)}</h3>
+                  <p class="text-xs text-zinc-400">Change items or quantities before the canteen accepts.</p>
+                </div>
+                <button type="button" data-action="close-modal" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-200">Close</button>
+              </div>
+
+              <div class="flex-1 overflow-y-auto p-4 space-y-4">
+                <div class="space-y-2">
+                  <p class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Select dishes & quantities</p>
+                  ${sortedMenu.map((item) => {
+                    const qty = m.draftCart[item.id] || 0;
+                    return `
+                      <div class="p-3 rounded-xl border flex items-center justify-between gap-2 ${qty > 0 ? 'bg-red-600/10 border-red-600/50' : 'bg-zinc-900/80 border-zinc-800'}">
+                        <div class="min-w-0">
+                          <p class="text-sm font-bold text-white truncate">${esc(item.name)}</p>
+                          <p class="text-xs text-zinc-400">${formatRupees(item.price)}${m.diningMode === 'takeaway' && item.packaging_charge > 0 ? ` + ${formatRupees(item.packaging_charge)} pack` : ''}</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                          ${qty > 0 ? `
+                            <button type="button" data-action="edit-qty-dec" data-id="${esc(item.id)}" class="w-9 h-9 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white flex items-center justify-center" aria-label="Remove one ${esc(item.name)}"><i data-lucide="minus" class="w-4 h-4"></i></button>
+                            <span class="w-6 text-center text-sm font-extrabold text-white">${qty}</span>
+                            <button type="button" data-action="edit-qty-inc" data-id="${esc(item.id)}" class="w-9 h-9 rounded-lg bg-red-600 hover:bg-red-700 text-white flex items-center justify-center" aria-label="Add one ${esc(item.name)}"><i data-lucide="plus" class="w-4 h-4"></i></button>
+                          ` : `
+                            <button type="button" data-action="edit-qty-inc" data-id="${esc(item.id)}" class="min-h-[36px] px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-red-600 text-white text-xs font-bold flex items-center gap-1">
+                              <i data-lucide="plus" class="w-3.5 h-3.5"></i><span>Add</span>
+                            </button>
+                          `}
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+
+                <div class="p-4 rounded-2xl bg-black/75 border border-zinc-800 space-y-1.5 text-sm">
+                  <p class="text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1">Updated bill</p>
+                  <div class="flex justify-between text-zinc-300"><span>New item subtotal</span><span class="font-semibold">${formatRupees(bill.subtotal)}</span></div>
+                  ${m.diningMode === 'takeaway' ? `<div class="flex justify-between text-amber-300"><span>Takeaway packaging</span><span class="font-semibold">${formatRupees(bill.packagingTotal)}</span></div>` : ''}
+                  <div class="flex justify-between text-zinc-300"><span>Platform fee</span><span class="font-semibold">${formatRupees(bill.platformFee)}</span></div>
+                  <div class="flex justify-between text-base font-black text-white pt-2 mt-1 border-t border-zinc-800"><span>Updated total</span><span>${formatRupees(bill.newTotal)}</span></div>
+                  <div class="flex justify-between text-xs text-zinc-400 pt-1">
+                    <span>${bill.isPrepaid ? 'Already paid (demo)' : 'Previous cash total'}</span>
+                    <span class="font-semibold">${formatRupees(m.originalTotal)}</span>
+                  </div>
+
+                  ${bill.lineItems.length > 0 ? (
+                    bill.isPrepaid ? (
+                      bill.extraToPay > 0 ? `
+                        <div class="mt-2.5 p-3 rounded-xl bg-red-600/15 border border-red-500/60 flex items-center justify-between gap-2">
+                          <div>
+                            <p class="text-xs font-extrabold text-white">Extra amount to pay now</p>
+                            <p class="text-[11px] text-zinc-300">Only the difference above ${formatRupees(bill.alreadyPaid)} already paid</p>
+                          </div>
+                          <span class="text-lg font-black text-red-400 shrink-0">${formatRupees(bill.extraToPay)}</span>
+                        </div>
+                      ` : bill.refundAmount > 0 ? `
+                        <div class="mt-2.5 p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/50 flex items-center justify-between gap-2">
+                          <div>
+                            <p class="text-xs font-extrabold text-emerald-200">Refund amount (simulated demo)</p>
+                            <p class="text-[11px] text-emerald-200/80">Difference refunded to your demo payment method</p>
+                          </div>
+                          <span class="text-lg font-black text-emerald-300 shrink-0">${formatRupees(bill.refundAmount)}</span>
+                        </div>
+                      ` : `
+                        <div class="mt-2.5 p-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-xs text-zinc-300 font-semibold">
+                          Same total as before — no extra payment or refund needed.
+                        </div>
+                      `
+                    ) : `
+                      <div class="mt-2.5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/40 text-xs text-amber-200 font-semibold">
+                        Cash at takeaway: pay updated total <strong>${formatRupees(bill.newTotal)}</strong> at counter${bill.diff > 0 ? ` (+${formatRupees(bill.diff)} more)` : bill.diff < 0 ? ` (${formatRupees(Math.abs(bill.diff))} less)` : ''}.
+                      </div>
+                    `
+                  ) : ''}
+                </div>
+
+                <p class="text-[11px] text-zinc-400 text-center">Prototype only: Extra payments and refunds are simulated. No real money is charged or refunded.</p>
+              </div>
+
+              <div class="p-4 border-t border-zinc-800 bg-[#0e0e12] shrink-0">
+                <button type="button" data-action="save-edit-order" ${state.submitting || bill.lineItems.length === 0 ? 'disabled' : ''}
+                  class="w-full min-h-[48px] py-3 px-4 rounded-xl bg-red-600 hover:bg-red-700 disabled:bg-zinc-700 disabled:text-zinc-400 text-white font-extrabold text-sm flex items-center justify-center gap-2">
+                  <i data-lucide="check-circle" class="w-4 h-4"></i>
+                  <span>${ctaLabel}</span>
+                </button>
               </div>
             </div>
           </div>
@@ -1952,6 +2199,10 @@
         case 'close-cart': state.customerTab = 'menu'; window.scrollTo(0, 0); render(); break;
         case 'set-payment': state.paymentMethod = btn.dataset.method; render(); break;
         case 'place-order': placeOrder(); break;
+        case 'edit-order': openEditOrder(btn.dataset.id); break;
+        case 'edit-qty-inc': adjustEditQty(btn.dataset.id, 1); break;
+        case 'edit-qty-dec': adjustEditQty(btn.dataset.id, -1); break;
+        case 'save-edit-order': submitEditOrder(); break;
         case 'cancel-order': requestCancelOrder(btn.dataset.id); break;
         case 'order-action': performOrderAction(btn.dataset.id, btn.dataset.op); break;
         case 'decline-order': requestDeclineOrder(btn.dataset.id); break;

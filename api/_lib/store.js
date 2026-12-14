@@ -180,7 +180,7 @@ async function createOrder({ customerName, diningMode, items, paymentMethod }) {
 }
 
 // --- Order Updates (Customer Cancel OR Owner Actions) ---
-async function updateOrder({ orderId, action, isOwner }) {
+async function updateOrder({ orderId, action, items, isOwner }) {
   if (!orderId || !action) {
     throw Object.assign(new Error('orderId and action are required.'), { statusCode: 400 });
   }
@@ -202,6 +202,55 @@ async function updateOrder({ orderId, action, isOwner }) {
     }
     patch.status = 'cancelled';
     patch.cancellation_seen_by_owner = false;
+  } else if (action === 'edit_items') {
+    if (order.status !== 'new') {
+      throw Object.assign(
+        new Error('Editing is no longer available because the canteen has already accepted this order.'),
+        { statusCode: 409 }
+      );
+    }
+    if (!Array.isArray(items) || items.length === 0) {
+      throw Object.assign(new Error('Your order must contain at least one item.'), { statusCode: 400 });
+    }
+    const menuById = new Map(state.menu.map((m) => [m.id, m]));
+    const normalizedItems = [];
+    let subtotal = 0;
+    let packagingTotal = 0;
+    for (const reqItem of items) {
+      const qty = Number(reqItem.qty);
+      if (!Number.isInteger(qty) || qty < 1 || qty > 25) {
+        throw Object.assign(new Error('Each item quantity must be between 1 and 25.'), { statusCode: 400 });
+      }
+      const menuItem = menuById.get(reqItem.itemId);
+      if (!menuItem) {
+        throw Object.assign(new Error('One of the selected items is no longer on the menu.'), { statusCode: 400 });
+      }
+      if (!menuItem.is_available) {
+        throw Object.assign(
+          new Error(`${menuItem.name} is currently unavailable. Please remove it to save your edit.`),
+          { statusCode: 409 }
+        );
+      }
+      const unitPrice = Number(menuItem.price);
+      const packagingCharge = Number(menuItem.packaging_charge || 0);
+      subtotal += unitPrice * qty;
+      if (order.dining_mode === 'takeaway') {
+        packagingTotal += packagingCharge * qty;
+      }
+      normalizedItems.push({
+        itemId: menuItem.id,
+        name: menuItem.name,
+        qty,
+        unitPrice,
+        packagingCharge
+      });
+    }
+    const platformFee = 1;
+    patch.items = normalizedItems;
+    patch.subtotal = subtotal;
+    patch.packaging_total = packagingTotal;
+    patch.platform_fee = platformFee;
+    patch.total = subtotal + packagingTotal + platformFee;
   } else {
     if (!isOwner) {
       throw Object.assign(new Error('Owner sign-in is required for this action.'), { statusCode: 401 });
