@@ -1,4 +1,4 @@
-// Starter menu and sample orders for RestoGo (₹2 platform fee, ₹5 takeaway packaging per item).
+// Starter menu and sample orders for Dood (₹2 platform fee, ₹5 takeaway packaging per item).
 
 function createSeedData() {
   const now = Date.now();
@@ -6,7 +6,7 @@ function createSeedData() {
 
   const settings = {
     id: 1,
-    canteen_name: 'RestoGo Canteen',
+    canteen_name: 'Dood',
     accepting_orders: true,
     platform_fee: 2,
     updated_at: minsAgo(30)

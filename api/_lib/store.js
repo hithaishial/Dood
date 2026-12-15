@@ -276,7 +276,7 @@ async function getFullState() {
     ]);
     const settings = settingsRows[0] || {
       id: 1,
-      canteen_name: 'RestoGo Canteen',
+      canteen_name: 'Dood',
       accepting_orders: true,
       platform_fee: PLATFORM_FEE
     };

@@ -1,5 +1,5 @@
-// RestoGo Service Worker — enables standalone PWA install while keeping live /api/* network-only.
-const CACHE_NAME = 'restogo-shell-v9';
+// Dood Service Worker — enables standalone PWA install while keeping live /api/* network-only.
+const CACHE_NAME = 'dood-shell-v1';
 const SHELL_ASSETS = [
   '/',
   '/manifest.webmanifest',

@@ -82,5 +82,5 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   const mode = process.env.SUPABASE_URL ? 'Supabase Postgres' : 'Local JSON (.local-demo-data.json)';
-  console.log(`RestoGo Canteen running at http://localhost:${PORT} (storage: ${mode})`);
+  console.log(`Dood running at http://localhost:${PORT} (storage: ${mode})`);
 });

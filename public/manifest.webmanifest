@@ -1,13 +1,12 @@
 {
-  "name": "RestoGo \u2014 College Canteen",
-  "short_name": "RestoGo",
-  "description": "Fast mobile ordering and simple kitchen dashboard for your college canteen.",
+  "name": "Dood — Food, minus the queue.",
+  "short_name": "Dood",
+  "description": "Food, minus the queue. Fast mobile ordering and kitchen dashboard.",
   "start_url": "/",
-  "scope": "/",
   "display": "standalone",
-  "orientation": "portrait-primary",
   "background_color": "#0b0b0d",
   "theme_color": "#0b0b0d",
+  "orientation": "portrait-primary",
   "icons": [
     {
       "src": "/icons/icon-192.png",

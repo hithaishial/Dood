@@ -1,9 +1,9 @@
--- RestoGo College Canteen — Supabase Postgres Schema & Migration
+-- Dood College Canteen — Supabase Postgres Schema & Migration
 -- Run this in your Supabase Dashboard -> SQL Editor.
 
 create table if not exists public.canteen_settings (
   id integer primary key check (id = 1),
-  canteen_name text not null default 'RestoGo Canteen',
+  canteen_name text not null default 'Dood',
   accepting_orders boolean not null default true,
   platform_fee integer not null default 2 check (platform_fee >= 0),
   updated_at timestamptz not null default now()
@@ -54,7 +54,7 @@ create table if not exists public.orders (
   updated_at timestamptz not null default now()
 );
 
--- Safe idempotent migration for existing RestoGo Supabase tables
+-- Safe idempotent migration for existing Dood Supabase tables
 alter table public.canteen_settings alter column platform_fee set default 2;
 alter table public.menu_items alter column packaging_charge set default 5;
 alter table public.orders alter column platform_fee set default 2;

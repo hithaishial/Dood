@@ -1,8 +1,8 @@
--- RestoGo College Canteen — Sample Seed Data (₹2 platform fee, ₹5 packaging per item)
+-- Dood College Canteen — Sample Seed Data (₹2 platform fee, ₹5 packaging per item)
 -- Run this in Supabase SQL Editor after running schema.sql.
 
 insert into public.canteen_settings (id, canteen_name, accepting_orders, platform_fee)
-values (1, 'RestoGo Canteen', true, 2)
+values (1, 'Dood', true, 2)
 on conflict (id) do update
 set canteen_name = excluded.canteen_name,
     accepting_orders = excluded.accepting_orders,

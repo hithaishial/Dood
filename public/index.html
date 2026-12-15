@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>RestoGo — College Canteen App</title>
-  <meta name="description" content="Fast mobile ordering and simple kitchen dashboard for your college canteen." />
+  <title>Dood — Food, minus the queue.</title>
+  <meta name="description" content="Food, minus the queue. Fast mobile ordering and simple kitchen dashboard." />
   <meta name="theme-color" content="#0b0b0d" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="RestoGo" />
+  <meta name="apple-mobile-web-app-title" content="Dood" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -130,7 +130,7 @@
       return {
         settings: {
           id: 1,
-          canteen_name: 'RestoGo Canteen',
+          canteen_name: 'Dood',
           accepting_orders: true,
           platform_fee: PLATFORM_FEE,
           updated_at: new Date().toISOString()
@@ -342,7 +342,7 @@
       ownerSoundEnabled: false,
       seenNewOrderIds: new Set(),
       ownerOrdersInitialized: false,
-      settings: { canteen_name: 'RestoGo Canteen', accepting_orders: true, platform_fee: PLATFORM_FEE },
+      settings: { canteen_name: 'Dood', accepting_orders: true, platform_fee: PLATFORM_FEE },
       menu: [],
       orders: [],
       ownerAuthenticated: APP_RUNTIME_MODE === 'standalone',
@@ -384,6 +384,10 @@
 
     function saveStandaloneDb(db) {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch {}
+    }
+
+    function doodLogoSvg(sizeClass = 'w-9 h-9') {
+      return `<img src="/images/dood-logo.png" alt="Dood" class="${sizeClass} rounded-full object-contain shrink-0" />`;
     }
 
     function esc(str) {
@@ -1218,7 +1222,7 @@
       state.modal = {
         type: 'confirm', theme: 'light',
         title: 'Reset canteen data?',
-        message: 'This will erase all current orders, custom menu edits, and pause settings, and restore the starter RestoGo menu and sample orders.',
+        message: 'This will erase all current orders, custom menu edits, and pause settings, and restore the starter Dood menu and sample orders.',
         confirmLabel: 'Reset data', cancelLabel: 'Cancel', danger: true,
         onConfirm: performResetDemo
       };
@@ -1351,10 +1355,11 @@
             <div class="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 md:py-0 md:h-14 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
               <div class="flex items-center justify-between gap-2 min-w-0">
                 <div class="flex items-center gap-2 shrink-0">
-                  <div class="w-8 h-8 rounded-lg bg-red-600 flex items-center justify-center shrink-0">
-                    <i data-lucide="flame" class="w-4 h-4 text-white"></i>
+                  ${doodLogoSvg('w-9 h-9 shadow-sm')}
+                  <div class="leading-none">
+                    <h1 class="text-xl sm:text-[22px] font-extrabold tracking-tight text-white whitespace-nowrap leading-none">D<span class="text-red-500">oo</span>d</h1>
+                    <p class="text-[10px] text-zinc-400 font-medium whitespace-nowrap leading-tight hidden sm:block">Food, minus the queue.</p>
                   </div>
-                  <h1 class="font-display text-2xl sm:text-[26px] leading-none tracking-wider text-white whitespace-nowrap">RESTO<span class="text-red-500">GO</span></h1>
                   <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${state.settings.accepting_orders ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'}">
                     <span class="w-1.5 h-1.5 rounded-full ${state.settings.accepting_orders ? 'bg-emerald-400' : 'bg-amber-400'}"></span>
                     ${state.settings.accepting_orders ? 'Open' : 'Paused'}
@@ -1651,7 +1656,7 @@
           <div class="flex items-center justify-between gap-2">
             <div>
               <h2 class="text-xl font-black text-white">My Orders & Tracking</h2>
-              <p class="text-xs text-zinc-400 mt-0.5">Live updates from the RestoGo kitchen.</p>
+              <p class="text-xs text-zinc-400 mt-0.5">Live updates from the Dood kitchen.</p>
             </div>
             <button type="button" data-action="retry-load" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold text-zinc-200 hover:bg-zinc-800">
               <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
@@ -1910,10 +1915,10 @@
       return `
         <div class="flex-1 bg-slate-50 text-slate-900 flex items-center justify-center p-4">
           <div class="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-            <div class="w-11 h-11 rounded-xl bg-red-600 text-white flex items-center justify-center mb-3.5">
-              <i data-lucide="shield-check" class="w-6 h-6"></i>
+            <div class="mb-3.5 inline-flex">
+              ${doodLogoSvg('w-12 h-12 shadow-sm')}
             </div>
-            <h1 class="text-xl font-extrabold text-slate-900">RestoGo Owner Sign-In</h1>
+            <h1 class="text-xl font-extrabold text-slate-900">Dood Owner Sign-In</h1>
             <p class="text-sm text-slate-600 mt-1">Enter your owner passcode to manage orders, update the menu, or reset canteen data.</p>
             ${state.ownerLoginError ? `<div class="mt-3.5 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium">${esc(state.ownerLoginError)}</div>` : ''}
             <form id="owner-login-form" class="mt-4 space-y-3.5">
@@ -1958,10 +1963,12 @@
           <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
             <div class="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
-                <div class="w-8 h-8 rounded-lg bg-red-600 text-white flex items-center justify-center shrink-0">
-                  <i data-lucide="store" class="w-4 h-4"></i>
+                <div class="shrink-0">
+                  ${doodLogoSvg('w-9 h-9 shadow-sm')}
                 </div>
-                <h1 class="text-base sm:text-lg font-extrabold text-slate-900 truncate">RestoGo Owner</h1>
+                <div class="min-w-0">
+                  <h1 class="text-base sm:text-lg font-extrabold text-slate-900 truncate leading-tight">D<span class="text-red-600">oo</span>d Owner</h1>
+                </div>
               </div>
 
               <div class="flex items-center gap-1.5 shrink-0">
@@ -2315,11 +2322,11 @@
               <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2">
                   <div class="w-8 h-8 rounded-lg bg-red-600 flex items-center justify-center"><i data-lucide="smartphone" class="w-4 h-4 text-white"></i></div>
-                  <h3 class="text-base font-extrabold">Install RestoGo App</h3>
+                  <h3 class="text-base font-extrabold">Install Dood App</h3>
                 </div>
                 <button type="button" data-action="close-modal" class="px-2.5 py-1 rounded-lg bg-zinc-800 text-xs font-bold text-zinc-200">Close</button>
               </div>
-              <p class="text-xs text-zinc-300 leading-relaxed">Add RestoGo to your phone's home screen to launch it full-screen just like a native app (no browser address bar):</p>
+              <p class="text-xs text-zinc-300 leading-relaxed">Add Dood to your phone's home screen to launch it full-screen just like a native app (no browser address bar):</p>
               <div class="space-y-2.5 text-xs">
                 <div class="p-3 rounded-xl bg-zinc-950 border border-zinc-800">
                   <p class="font-bold text-white mb-1">Android (Chrome)</p>
