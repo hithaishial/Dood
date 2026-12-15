@@ -27,6 +27,7 @@ const apiHandlers = {
   '/api/menu': require('./api/menu'),
   '/api/settings': require('./api/settings'),
   '/api/owner-auth': require('./api/owner-auth'),
+  '/api/customer-auth': require('./api/customer-auth'),
   '/api/reset-demo': require('./api/reset-demo')
 };
 

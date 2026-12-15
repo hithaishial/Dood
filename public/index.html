@@ -66,9 +66,10 @@
 
   <script>
     const APP_RUNTIME_MODE = 'api';
-    const STORAGE_KEY = 'restogo_demo_state_v1';
+    const STORAGE_KEY = 'restogo_state_v2';
     const LOCAL_ORDERS_KEY = 'restogo_my_order_ids_v1';
-    const PLATFORM_FEE = 1;
+    const LOCAL_CUSTOMER_KEY = 'restogo_standalone_customer_v1';
+    const PLATFORM_FEE = 2;
 
     // PWA install prompt holder & robust installed-state detection
     const PWA_INSTALLED_KEY = 'restogo_pwa_installed_v1';
@@ -134,6 +135,7 @@
           platform_fee: PLATFORM_FEE,
           updated_at: new Date().toISOString()
         },
+        customers: [],
         menu: [
           {
             id: 'item-dosa',
@@ -141,7 +143,7 @@
             category: 'Breakfast & Tiffin',
             description: 'Golden roasted dosa filled with spiced potato masala, served with fresh coconut chutney and hot sambar.',
             price: 65,
-            packaging_charge: 10,
+            packaging_charge: 5,
             is_available: true,
             image_url: '/images/masala-dosa.jpg',
             prep_minutes: 8
@@ -152,7 +154,7 @@
             category: 'Meals & Wraps',
             description: 'Fragrant basmati rice slow-cooked with vegetables, fried onions, and aromatic spices, served with cooling raita.',
             price: 110,
-            packaging_charge: 15,
+            packaging_charge: 5,
             is_available: true,
             image_url: '/images/veg-biryani.jpg',
             prep_minutes: 10
@@ -163,7 +165,7 @@
             category: 'Meals & Wraps',
             description: 'Char-grilled spiced paneer cubes wrapped in a flaky paratha with mint chutney and crunchy onions.',
             price: 90,
-            packaging_charge: 10,
+            packaging_charge: 5,
             is_available: true,
             image_url: '/images/paneer-roll.jpg',
             prep_minutes: 7
@@ -174,7 +176,7 @@
             category: 'Quick Snacks',
             description: 'Crisp toasted triple-layer sandwich stuffed with spiced potato, fresh veggies, mint chutney, and melted cheese.',
             price: 70,
-            packaging_charge: 8,
+            packaging_charge: 5,
             is_available: true,
             image_url: '/images/grilled-sandwich.jpg',
             prep_minutes: 6
@@ -196,7 +198,7 @@
             category: 'Quick Snacks',
             description: 'Steaming college-favorite masala noodles tossed with sweet corn, chopped veggies, and melted cheese.',
             price: 55,
-            packaging_charge: 8,
+            packaging_charge: 5,
             is_available: false,
             image_url: '/images/masala-maggi.jpg',
             prep_minutes: 6
@@ -207,7 +209,7 @@
             category: 'Beverages',
             description: 'Chilled cafe-style blended coffee topped with creamy foam and a light dusting of cocoa.',
             price: 60,
-            packaging_charge: 10,
+            packaging_charge: 5,
             is_available: true,
             image_url: '/images/cold-coffee.jpg',
             prep_minutes: 4
@@ -231,17 +233,18 @@
             customer_name: 'Aarav Sharma',
             dining_mode: 'takeaway',
             items: [
-              { itemId: 'item-dosa', name: 'Crispy Masala Dosa', qty: 1, unitPrice: 65, packagingCharge: 10 },
+              { itemId: 'item-dosa', name: 'Crispy Masala Dosa', qty: 1, unitPrice: 65, packagingCharge: 5 },
               { itemId: 'item-filter-coffee', name: 'South Indian Filter Coffee', qty: 1, unitPrice: 30, packagingCharge: 5 }
             ],
             subtotal: 95,
-            packaging_total: 15,
+            packaging_total: 10,
             platform_fee: PLATFORM_FEE,
-            total: 111,
+            total: 107,
             payment_method: 'cash_at_takeaway',
             payment_status: 'unpaid_cash',
             status: 'new',
             cancellation_seen_by_owner: false,
+            cancelled_at: null,
             created_at: minsAgo(4),
             updated_at: minsAgo(4)
           },
@@ -251,17 +254,18 @@
             customer_name: 'Meera Nair',
             dining_mode: 'dine_in',
             items: [
-              { itemId: 'item-biryani', name: 'Campus Veg Dum Biryani', qty: 1, unitPrice: 110, packagingCharge: 15 },
-              { itemId: 'item-cold-coffee', name: 'Thick Cold Coffee', qty: 1, unitPrice: 60, packagingCharge: 10 }
+              { itemId: 'item-biryani', name: 'Campus Veg Dum Biryani', qty: 1, unitPrice: 110, packagingCharge: 5 },
+              { itemId: 'item-cold-coffee', name: 'Thick Cold Coffee', qty: 1, unitPrice: 60, packagingCharge: 5 }
             ],
             subtotal: 170,
             packaging_total: 0,
             platform_fee: PLATFORM_FEE,
-            total: 171,
+            total: 172,
             payment_method: 'upi_sim',
             payment_status: 'paid_simulated',
             status: 'confirmed',
             cancellation_seen_by_owner: false,
+            cancelled_at: null,
             created_at: minsAgo(9),
             updated_at: minsAgo(8)
           },
@@ -271,16 +275,17 @@
             customer_name: 'Rohan Kulkarni',
             dining_mode: 'takeaway',
             items: [
-              { itemId: 'item-paneer-roll', name: 'Paneer Tikka Kathi Roll', qty: 2, unitPrice: 90, packagingCharge: 10 }
+              { itemId: 'item-paneer-roll', name: 'Paneer Tikka Kathi Roll', qty: 2, unitPrice: 90, packagingCharge: 5 }
             ],
             subtotal: 180,
-            packaging_total: 20,
+            packaging_total: 10,
             platform_fee: PLATFORM_FEE,
-            total: 201,
+            total: 192,
             payment_method: 'card_sim',
             payment_status: 'paid_simulated',
             status: 'confirmed',
             cancellation_seen_by_owner: false,
+            cancelled_at: null,
             created_at: minsAgo(15),
             updated_at: minsAgo(11)
           },
@@ -290,17 +295,18 @@
             customer_name: 'Diya Menon',
             dining_mode: 'takeaway',
             items: [
-              { itemId: 'item-sandwich', name: 'Bombay Veg Cheese Grill', qty: 1, unitPrice: 70, packagingCharge: 8 },
+              { itemId: 'item-sandwich', name: 'Bombay Veg Cheese Grill', qty: 1, unitPrice: 70, packagingCharge: 5 },
               { itemId: 'item-samosa', name: 'Punjabi Samosa Plate (2 pcs)', qty: 1, unitPrice: 40, packagingCharge: 5 }
             ],
             subtotal: 110,
-            packaging_total: 13,
+            packaging_total: 10,
             platform_fee: PLATFORM_FEE,
-            total: 124,
+            total: 122,
             payment_method: 'cash_at_takeaway',
             payment_status: 'unpaid_cash',
             status: 'ready',
             cancellation_seen_by_owner: false,
+            cancelled_at: null,
             created_at: minsAgo(22),
             updated_at: minsAgo(3)
           }
@@ -323,7 +329,20 @@
       myOrderIds: [],
       justPlacedOrderId: null,
       orderAdjustments: {},
-      settings: { canteen_name: 'RestoGo Canteen', accepting_orders: true, platform_fee: 1 },
+      customer: null,
+      customerAuthError: '',
+      authName: '',
+      authEmail: '',
+      authPhone: '',
+      pendingCheckoutAfterLogin: false,
+      pendingOrderRequestId: null,
+      orderError: '',
+      ownerMenuSearch: '',
+      ownerMenuCategory: 'All',
+      ownerSoundEnabled: false,
+      seenNewOrderIds: new Set(),
+      ownerOrdersInitialized: false,
+      settings: { canteen_name: 'RestoGo Canteen', accepting_orders: true, platform_fee: PLATFORM_FEE },
       menu: [],
       orders: [],
       ownerAuthenticated: APP_RUNTIME_MODE === 'standalone',
@@ -402,20 +421,35 @@
     }
 
     function paymentMethodLabel(method) {
-      if (method === 'upi_sim') return 'UPI (Simulated demo)';
-      if (method === 'card_sim') return 'Card (Simulated demo)';
+      if (method === 'upi_sim') return 'UPI';
+      if (method === 'card_sim') return 'Credit / Debit Card';
       return 'Cash at takeaway (CAT)';
     }
 
     function paymentBadgeInfo(order) {
       if (order.payment_status === 'paid_simulated') {
-        const short = order.payment_method === 'upi_sim' ? 'UPI demo' : 'Card demo';
+        const short = order.payment_method === 'upi_sim' ? 'UPI' : 'Card';
         return { text: `Paid (${short})`, cls: 'bg-emerald-100 text-emerald-800 border-emerald-200', darkCls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' };
       }
       if (order.payment_status === 'cash_received') {
         return { text: 'Cash received', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200', darkCls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' };
       }
       return { text: 'Cash unpaid', cls: 'bg-amber-100 text-amber-900 border-amber-300', darkCls: 'bg-amber-500/15 text-amber-300 border-amber-500/30' };
+    }
+
+    function formatPackagingBreakdown(items) {
+      const rateCounts = new Map();
+      for (const it of items || []) {
+        const rate = Number(it.packagingCharge ?? it.packaging_charge ?? 0);
+        const qty = Number(it.qty || 0);
+        if (rate > 0 && qty > 0) {
+          rateCounts.set(rate, (rateCounts.get(rate) || 0) + qty);
+        }
+      }
+      if (rateCounts.size === 0) return '';
+      const parts = Array.from(rateCounts.entries()).map(([rate, qty]) => `${formatRupees(rate)} × ${qty}`);
+      const totalQty = Array.from(rateCounts.values()).reduce((s, q) => s + q, 0);
+      return parts.length === 1 ? `${parts[0]} ${totalQty === 1 ? 'item' : 'items'}` : parts.join(' + ');
     }
 
     function computeCartTotals() {
@@ -457,19 +491,90 @@
       }, 3400);
     }
 
-    async function apiRequest(url, options = {}) {
-      const resp = await fetch(url, {
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-        ...options
-      });
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) {
-        const err = new Error(data.error || `Request failed (${resp.status})`);
-        err.status = resp.status;
-        throw err;
+    let ownerAudioCtx = null;
+    function playOwnerChime(isTest = false) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return false;
+        if (!ownerAudioCtx) ownerAudioCtx = new AudioCtx();
+        if (ownerAudioCtx.state === 'suspended') ownerAudioCtx.resume();
+        const now = ownerAudioCtx.currentTime;
+        const notes = isTest ? [660] : [659.25, 880];
+        notes.forEach((freq, idx) => {
+          const osc = ownerAudioCtx.createOscillator();
+          const gain = ownerAudioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.14 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.22);
+          osc.connect(gain);
+          gain.connect(ownerAudioCtx.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.24);
+        });
+        return true;
+      } catch {
+        return false;
       }
-      return data;
+    }
+
+    function toggleOwnerSound() {
+      if (!state.ownerSoundEnabled) {
+        const ok = playOwnerChime(true);
+        state.ownerSoundEnabled = true;
+        showToast(ok ? 'New-order sound alert enabled.' : 'Sound enabled (browser audio may require unmuting device).', 'success');
+      } else {
+        state.ownerSoundEnabled = false;
+        showToast('New-order sound alert muted.', 'info');
+      }
+      render();
+    }
+
+    function generateRequestId() {
+      return `req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    }
+
+    async function apiRequest(url, options = {}) {
+      const timeoutMs = options.timeoutMs || 15000;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const resp = await fetch(url, {
+          credentials: 'same-origin',
+          signal: controller.signal,
+          headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+          ...options
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          const err = new Error(data.error || `Request failed (${resp.status})`);
+          err.status = resp.status;
+          throw err;
+        }
+        return data;
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          throw new Error('Slow connection timed out. Please tap Retry.');
+        }
+        throw err;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function syncOwnerNewOrderChime(orders) {
+      const currentNewIds = orders.filter((o) => o.status === 'new').map((o) => o.id);
+      if (!state.ownerOrdersInitialized) {
+        currentNewIds.forEach((id) => state.seenNewOrderIds.add(id));
+        state.ownerOrdersInitialized = true;
+        return;
+      }
+      const genuinelyNew = currentNewIds.filter((id) => !state.seenNewOrderIds.has(id));
+      genuinelyNew.forEach((id) => state.seenNewOrderIds.add(id));
+      if (genuinelyNew.length > 0 && state.role === 'owner' && state.ownerAuthenticated && state.ownerSoundEnabled) {
+        playOwnerChime(false);
+      }
     }
 
     async function loadState(silent = false) {
@@ -481,6 +586,13 @@
           state.menu = db.menu;
           state.orders = db.orders;
           state.ownerAuthenticated = true;
+          try {
+            const savedCust = localStorage.getItem(LOCAL_CUSTOMER_KEY);
+            if (savedCust && !state.customer) {
+              state.customer = JSON.parse(savedCust);
+              if (state.customer && state.customer.name && !state.customerName) state.customerName = state.customer.name;
+            }
+          } catch {}
           state.errorBanner = '';
         } else {
           const data = await apiRequest('/api/state', { method: 'GET' });
@@ -488,9 +600,14 @@
           state.menu = data.menu;
           state.orders = data.orders;
           state.ownerAuthenticated = Boolean(data.ownerAuthenticated);
+          state.customer = data.customer || null;
+          if (state.customer && state.customer.name) {
+            state.customerName = state.customer.name;
+          }
           state.backendType = data.backend || 'api';
           state.errorBanner = '';
         }
+        syncOwnerNewOrderChime(state.orders);
         // Notify customer if an item in their cart became unavailable
         const removedNames = [];
         for (const itemId of Object.keys(state.cart)) {
@@ -513,7 +630,8 @@
 
     function persistStandalone() {
       if (APP_RUNTIME_MODE === 'standalone') {
-        saveStandaloneDb({ settings: state.settings, menu: state.menu, orders: state.orders });
+        const db = loadStandaloneDb();
+        saveStandaloneDb({ settings: state.settings, menu: state.menu, orders: state.orders, customers: db.customers || [] });
       }
     }
 
@@ -543,23 +661,26 @@
       const next = (state.cart[itemId] || 0) + delta;
       if (next <= 0) delete state.cart[itemId];
       else state.cart[itemId] = Math.min(25, next);
+      state.pendingOrderRequestId = null;
+      state.orderError = '';
       render();
     }
 
     function removeFromCart(itemId) {
       delete state.cart[itemId];
+      state.pendingOrderRequestId = null;
+      state.orderError = '';
       render();
     }
 
     async function placeOrder() {
       if (state.submitting) return;
-      const name = state.customerName.trim();
-      if (!name) {
-        showToast('Please enter your name for pickup callout.', 'error');
-        const input = document.getElementById('customer-name-input');
-        if (input) input.focus();
+      if (!state.customer) {
+        state.pendingCheckoutAfterLogin = true;
+        openCustomerLoginModal(true);
         return;
       }
+      const name = state.customer.name.trim();
       if (!state.settings.accepting_orders) {
         showToast('New orders are paused right now.', 'error');
         return;
@@ -570,40 +691,54 @@
         return;
       }
 
+      if (!state.pendingOrderRequestId) {
+        state.pendingOrderRequestId = generateRequestId();
+      }
+      const requestId = state.pendingOrderRequestId;
+      state.orderError = '';
       state.submitting = true;
       render();
       try {
         let createdOrder;
         if (APP_RUNTIME_MODE === 'standalone') {
-          const maxNum = state.orders.reduce((max, o) => {
-            const m = String(o.order_number || '').match(/(\d+)$/);
-            return m ? Math.max(max, parseInt(m[1], 10)) : max;
-          }, 100);
-          const now = new Date().toISOString();
-          createdOrder = {
-            id: `ord-${Date.now()}`,
-            order_number: `RG-${maxNum + 1}`,
-            customer_name: name,
-            dining_mode: state.diningMode,
-            items: lineItems.map((li) => ({
-              itemId: li.id, name: li.name, qty: li.qty, unitPrice: li.price, packagingCharge: li.packaging_charge || 0
-            })),
-            subtotal, packaging_total: packagingTotal, platform_fee: platformFee, total,
-            payment_method: state.paymentMethod,
-            payment_status: state.paymentMethod === 'cash_at_takeaway' ? 'unpaid_cash' : 'paid_simulated',
-            status: 'new',
-            cancellation_seen_by_owner: false,
-            created_at: now, updated_at: now
-          };
-          state.orders.unshift(createdOrder);
-          persistStandalone();
+          const existing = state.orders.find((o) => o.client_request_id === requestId);
+          if (existing) {
+            createdOrder = existing;
+          } else {
+            const maxNum = state.orders.reduce((max, o) => {
+              const m = String(o.order_number || '').match(/(\d+)$/);
+              return m ? Math.max(max, parseInt(m[1], 10)) : max;
+            }, 100);
+            const now = new Date().toISOString();
+            createdOrder = {
+              id: `ord-${Date.now()}`,
+              order_number: `RG-${maxNum + 1}`,
+              customer_id: state.customer.id,
+              customer_name: name,
+              customer_phone: state.customer.phone,
+              client_request_id: requestId,
+              dining_mode: state.diningMode,
+              items: lineItems.map((li) => ({
+                itemId: li.id, name: li.name, qty: li.qty, unitPrice: li.price, packagingCharge: li.packaging_charge || 0
+              })),
+              subtotal, packaging_total: packagingTotal, platform_fee: platformFee, total,
+              payment_method: state.paymentMethod,
+              payment_status: state.paymentMethod === 'cash_at_takeaway' ? 'unpaid_cash' : 'paid_simulated',
+              status: 'new',
+              cancellation_seen_by_owner: false,
+              cancelled_at: null,
+              created_at: now, updated_at: now
+            };
+            state.orders.unshift(createdOrder);
+            persistStandalone();
+          }
         } else {
           const res = await apiRequest('/api/orders', {
             method: 'POST',
             body: JSON.stringify({
-              customerName: name,
               diningMode: state.diningMode,
               paymentMethod: state.paymentMethod,
+              clientRequestId: requestId,
               items: lineItems.map((li) => ({ itemId: li.id, qty: li.qty }))
             })
           });
@@ -613,6 +748,8 @@
 
         state.cart = {};
         state.cartOpen = false;
+        state.pendingOrderRequestId = null;
+        state.orderError = '';
         if (!state.myOrderIds.includes(createdOrder.id)) {
           state.myOrderIds.unshift(createdOrder.id);
           saveMyOrderIds(state.myOrderIds);
@@ -621,11 +758,168 @@
         state.customerTab = 'orders';
         showToast(`Order ${createdOrder.order_number} placed! Sent to the kitchen.`, 'success');
       } catch (err) {
-        showToast(err.message || 'Could not place your order.', 'error');
+        if (err.status === 401) {
+          state.customer = null;
+          state.pendingCheckoutAfterLogin = true;
+          openCustomerLoginModal(true);
+          return;
+        }
+        state.orderError = err.message || 'Could not place your order. Check your connection and tap Retry.';
+        showToast(state.orderError, 'error');
       } finally {
         state.submitting = false;
         render();
       }
+    }
+
+    function normalizePhoneClient(phone) {
+      const digits = String(phone || '').replace(/\D/g, '');
+      if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
+      if (digits.length === 11 && digits.startsWith('0')) return digits.slice(1);
+      return digits;
+    }
+
+    function isCustomerLoginValid() {
+      return state.authName.trim().length >= 2 && normalizePhoneClient(state.authPhone).length >= 10;
+    }
+
+    function updateLoginSubmitButtonState() {
+      const btn = document.getElementById('customer-login-submit');
+      if (!btn) return;
+      const valid = isCustomerLoginValid() && !state.submitting;
+      btn.disabled = !valid;
+      btn.className = valid
+        ? 'w-full min-h-[48px] py-3 px-4 rounded-xl bg-red-600 hover:bg-red-500 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg transition'
+        : 'w-full min-h-[48px] py-3 px-4 rounded-xl bg-zinc-700 text-zinc-400 font-extrabold text-sm flex items-center justify-center gap-2 opacity-45 blur-[0.4px] cursor-not-allowed transition';
+    }
+
+    function openCustomerLoginModal(fromCheckout = false) {
+      state.customerAuthError = '';
+      if (!fromCheckout) state.pendingCheckoutAfterLogin = false;
+      state.modal = { type: 'customer_login', fromCheckout: Boolean(fromCheckout) };
+      render();
+    }
+
+    function openCustomerProfileModal() {
+      state.customerAuthError = '';
+      if (!state.customer) {
+        openCustomerLoginModal(false);
+        return;
+      }
+      state.modal = { type: 'customer_profile' };
+      render();
+    }
+
+    async function submitCustomerLogin(event) {
+      event.preventDefault();
+      if (state.submitting || !isCustomerLoginValid()) return;
+      const name = state.authName.trim();
+      const phone = normalizePhoneClient(state.authPhone);
+      const email = state.authEmail.trim();
+
+      state.customerAuthError = '';
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        state.customerAuthError = 'Please enter a valid email address or leave it blank.';
+        render();
+        return;
+      }
+
+      state.submitting = true;
+      render();
+      try {
+        let customer;
+        if (APP_RUNTIME_MODE === 'standalone') {
+          const db = loadStandaloneDb();
+          db.customers = db.customers || [];
+          const idx = db.customers.findIndex((c) => normalizePhoneClient(c.phone) === phone);
+          if (idx >= 0) {
+            db.customers[idx] = { ...db.customers[idx], name, email: email.toLowerCase() || db.customers[idx].email || '' };
+            customer = db.customers[idx];
+          } else {
+            customer = { id: `cust-${Date.now()}`, name, email: email.toLowerCase(), phone };
+            db.customers.push(customer);
+          }
+          saveStandaloneDb(db);
+          try { localStorage.setItem(LOCAL_CUSTOMER_KEY, JSON.stringify(customer)); } catch {}
+        } else {
+          const res = await apiRequest('/api/customer-auth', {
+            method: 'POST',
+            body: JSON.stringify({ name, phone, email })
+          });
+          customer = res.customer;
+        }
+
+        const wasCheckout = state.pendingCheckoutAfterLogin;
+        state.customer = customer;
+        state.customerName = customer.name;
+        state.pendingCheckoutAfterLogin = false;
+        state.customerAuthError = '';
+        state.modal = null;
+        showToast(wasCheckout ? `Logged in as ${customer.name}. Tap Place order to confirm!` : `Welcome, ${customer.name}!`, 'success');
+        if (APP_RUNTIME_MODE !== 'standalone') await loadState(true);
+      } catch (err) {
+        state.customerAuthError = err.message || 'Could not log in.';
+      } finally {
+        state.submitting = false;
+        render();
+      }
+    }
+
+    async function submitCustomerProfile(event) {
+      event.preventDefault();
+      if (state.submitting || !state.customer) return;
+      const form = event.target;
+      const name = form.elements.name.value.trim();
+      const email = form.elements.email.value.trim();
+      const phone = form.elements.phone.value.trim();
+
+      state.customerAuthError = '';
+      state.submitting = true;
+      render();
+      try {
+        let updated;
+        if (APP_RUNTIME_MODE === 'standalone') {
+          const cleanPhone = normalizePhoneClient(phone);
+          updated = { ...state.customer, name, email: email.toLowerCase(), phone: cleanPhone };
+          const db = loadStandaloneDb();
+          db.customers = (db.customers || []).map((c) => (c.id === updated.id ? { ...c, ...updated } : c));
+          saveStandaloneDb(db);
+          try { localStorage.setItem(LOCAL_CUSTOMER_KEY, JSON.stringify(updated)); } catch {}
+        } else {
+          const res = await apiRequest('/api/customer-auth', {
+            method: 'PATCH',
+            body: JSON.stringify({ name, email, phone })
+          });
+          updated = res.customer;
+        }
+        state.customer = updated;
+        state.customerName = updated.name;
+        state.modal = null;
+        showToast('Profile updated.', 'success');
+      } catch (err) {
+        state.customerAuthError = err.message || 'Could not update profile.';
+      } finally {
+        state.submitting = false;
+        render();
+      }
+    }
+
+    async function customerSignOut() {
+      try {
+        if (APP_RUNTIME_MODE === 'standalone') {
+          try { localStorage.removeItem(LOCAL_CUSTOMER_KEY); } catch {}
+        } else {
+          await apiRequest('/api/customer-auth', { method: 'DELETE' });
+        }
+        state.customer = null;
+        state.customerName = '';
+        state.modal = null;
+        state.customerAuthError = '';
+        showToast('Logged out.', 'info');
+      } catch {
+        showToast('Could not log out.', 'error');
+      }
+      render();
     }
 
     function openEditOrder(orderId) {
@@ -729,10 +1023,10 @@
 
         if (bill.extraToPay > 0) {
           state.orderAdjustments[modal.orderId] = { type: 'extra_paid', amount: bill.extraToPay };
-          showToast(`Order ${modal.orderNumber} updated! Extra ${formatRupees(bill.extraToPay)} paid (simulated demo).`, 'success');
+          showToast(`Order ${modal.orderNumber} updated! Extra ${formatRupees(bill.extraToPay)} paid.`, 'success');
         } else if (bill.refundAmount > 0) {
           state.orderAdjustments[modal.orderId] = { type: 'refunded', amount: bill.refundAmount };
-          showToast(`Order ${modal.orderNumber} updated! ${formatRupees(bill.refundAmount)} refunded (simulated demo).`, 'success');
+          showToast(`Order ${modal.orderNumber} updated! ${formatRupees(bill.refundAmount)} refunded.`, 'success');
         } else {
           state.orderAdjustments[modal.orderId] = { type: 'updated', amount: bill.newTotal };
           showToast(`Order ${modal.orderNumber} updated!`, 'success');
@@ -749,8 +1043,8 @@
     function requestCancelOrder(orderId) {
       const order = state.orders.find((o) => o.id === orderId);
       if (!order) return;
-      if (!['new', 'confirmed'].includes(order.status)) {
-        showToast('Cancellation is no longer available because preparation has started.', 'error');
+      if (order.status !== 'new') {
+        showToast('Cancellation is no longer available because the canteen has accepted your order.', 'error');
         return;
       }
       state.modal = {
@@ -776,8 +1070,8 @@
             if (order.status !== 'new') throw new Error('Cancellation is no longer available because the canteen has accepted this order.');
             order.status = 'cancelled';
             order.cancellation_seen_by_owner = false;
+            order.cancelled_at = new Date().toISOString();
           } else if (action === 'accept') order.status = 'confirmed';
-          else if (action === 'decline') order.status = 'declined';
           else if (action === 'mark_ready') order.status = 'ready';
           else if (action === 'mark_cash_received') order.payment_status = 'cash_received';
           else if (action === 'dismiss_cancellation') order.cancellation_seen_by_owner = true;
@@ -795,7 +1089,6 @@
         const messages = {
           cancel: `Order ${num} cancelled.`,
           accept: `Order ${num} accepted — tap "Mark ready" when it's done.`,
-          decline: `Order ${num} declined.`,
           mark_ready: stillUnpaidCash
             ? `Order ${num} is ready — collect cash and tap "Mark cash received" to complete it.`
             : `Order ${num} is ready and moved to Completed!`,
@@ -804,7 +1097,7 @@
             : `Cash marked as received for ${num}.`,
           dismiss_cancellation: 'Cancellation notice dismissed.'
         };
-        showToast(messages[action] || 'Order updated.', action === 'decline' || action === 'cancel' ? 'info' : 'success');
+        showToast(messages[action] || 'Order updated.', action === 'cancel' ? 'info' : 'success');
       } catch (err) {
         if (err.status === 401) state.ownerAuthenticated = false;
         showToast(err.message || 'Could not update order.', 'error');
@@ -812,19 +1105,6 @@
         state.submitting = false;
         render();
       }
-    }
-
-    function requestDeclineOrder(orderId) {
-      const order = state.orders.find((o) => o.id === orderId);
-      if (!order) return;
-      state.modal = {
-        type: 'confirm', theme: 'light',
-        title: `Decline order ${order.order_number}?`,
-        message: `${order.customer_name} will see that their order was declined. This cannot be undone.`,
-        confirmLabel: 'Yes, decline order', cancelLabel: 'Go back', danger: true,
-        onConfirm: () => performOrderAction(orderId, 'decline')
-      };
-      render();
     }
 
     async function togglePauseOrders() {
@@ -851,10 +1131,9 @@
       }
     }
 
-    async function toggleItemAvailability(itemId) {
+    async function setItemAvailability(itemId, nextAvail) {
       const item = state.menu.find((m) => m.id === itemId);
-      if (!item || state.submitting) return;
-      const nextAvail = !item.is_available;
+      if (!item || state.submitting || item.is_available === nextAvail) return;
       state.submitting = true;
       render();
       try {
@@ -938,9 +1217,9 @@
     function requestResetDemo() {
       state.modal = {
         type: 'confirm', theme: 'light',
-        title: 'Reset demo data?',
-        message: 'This will erase all current orders, custom menu edits, and pause settings, and restore the default RestoGo demo data.',
-        confirmLabel: 'Reset demo data', cancelLabel: 'Cancel', danger: true,
+        title: 'Reset canteen data?',
+        message: 'This will erase all current orders, custom menu edits, and pause settings, and restore the starter RestoGo menu and sample orders.',
+        confirmLabel: 'Reset data', cancelLabel: 'Cancel', danger: true,
         onConfirm: performResetDemo
       };
       render();
@@ -963,10 +1242,10 @@
         state.cart = {};
         state.myOrderIds = ['ord-102', 'ord-103'];
         saveMyOrderIds(state.myOrderIds);
-        showToast('Demo data reset to starter menu and sample orders.', 'success');
+        showToast('Canteen data reset to starter menu and sample orders.', 'success');
       } catch (err) {
         if (err.status === 401) state.ownerAuthenticated = false;
-        showToast(err.message || 'Could not reset demo data.', 'error');
+        showToast(err.message || 'Could not reset canteen data.', 'error');
       } finally {
         state.submitting = false;
         render();
@@ -1026,7 +1305,7 @@
                   <span class="hidden xs:inline sm:inline">Install App</span>
                 </button>
               ` : ''}
-              <div class="inline-flex rounded-lg bg-zinc-900 p-0.5 border border-zinc-700" role="tablist" aria-label="Demo access role switcher">
+              <div class="inline-flex rounded-lg bg-zinc-900 p-0.5 border border-zinc-700" role="tablist" aria-label="Role switcher">
                 <button type="button" data-action="switch-role" data-role="customer"
                   class="flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold transition ${isCust ? 'bg-red-600 text-white' : 'text-zinc-300 hover:text-white'}">
                   <i data-lucide="utensils" class="w-3.5 h-3.5"></i>
@@ -1062,31 +1341,67 @@
       });
 
       const cartInfo = computeCartTotals();
-      const trackedOrders = state.orders.filter((o) => state.myOrderIds.includes(o.id));
+      const trackedOrders = state.orders.filter((o) => state.myOrderIds.includes(o.id) || (state.customer && o.customer_id === state.customer.id));
       const activeOrderCount = trackedOrders.filter((o) => ['new', 'confirmed', 'preparing', 'ready'].includes(o.status)).length;
       const showFloatingCartBar = state.customerTab === 'menu' && cartInfo.totalQty > 0;
 
       return `
         <div class="flex-1 bg-[#0b0b0d] text-zinc-100 overflow-x-hidden ${showFloatingCartBar ? 'pb-44 md:pb-28' : 'pb-28 md:pb-16'}">
           <header class="sticky top-0 z-30 bg-[#0b0b0d]/95 backdrop-blur border-b border-zinc-800/80">
-            <div class="max-w-5xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2 min-w-0">
-                <div class="w-8 h-8 rounded-lg bg-red-600 flex items-center justify-center shrink-0">
-                  <i data-lucide="flame" class="w-4 h-4 text-white"></i>
+            <div class="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 md:py-0 md:h-14 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+              <div class="flex items-center justify-between gap-2 min-w-0">
+                <div class="flex items-center gap-2 shrink-0">
+                  <div class="w-8 h-8 rounded-lg bg-red-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="flame" class="w-4 h-4 text-white"></i>
+                  </div>
+                  <h1 class="font-display text-2xl sm:text-[26px] leading-none tracking-wider text-white whitespace-nowrap">RESTO<span class="text-red-500">GO</span></h1>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${state.settings.accepting_orders ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'}">
+                    <span class="w-1.5 h-1.5 rounded-full ${state.settings.accepting_orders ? 'bg-emerald-400' : 'bg-amber-400'}"></span>
+                    ${state.settings.accepting_orders ? 'Open' : 'Paused'}
+                  </span>
                 </div>
-                <h1 class="font-display text-2xl sm:text-[26px] leading-none tracking-wider text-white truncate">RESTO<span class="text-red-500">GO</span></h1>
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${state.settings.accepting_orders ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'}">
-                  <span class="w-1.5 h-1.5 rounded-full ${state.settings.accepting_orders ? 'bg-emerald-400' : 'bg-amber-400'}"></span>
-                  ${state.settings.accepting_orders ? 'Open' : 'Paused'}
-                </span>
+
+                ${state.customer ? `
+                  <button type="button" data-action="open-customer-profile"
+                    class="md:hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-100 text-xs font-bold transition max-w-[130px] shrink-0">
+                    <i data-lucide="user-check" class="w-3.5 h-3.5 text-red-400 shrink-0"></i>
+                    <span class="truncate">${esc(state.customer.name.split(' ')[0])}</span>
+                  </button>
+                ` : `
+                  <button type="button" data-action="open-customer-login"
+                    class="md:hidden flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-100 text-xs font-bold transition shrink-0">
+                    <i data-lucide="log-in" class="w-3.5 h-3.5 text-red-400 shrink-0"></i>
+                    <span>Log in</span>
+                  </button>
+                `}
               </div>
 
-              <div class="flex items-center gap-2 shrink-0">
+              <div class="grid grid-cols-2 md:hidden gap-1 rounded-xl bg-zinc-900 p-1 border border-zinc-800">
+                <button type="button" data-action="set-dining" data-mode="dine_in"
+                  class="py-1.5 rounded-lg text-xs font-bold transition ${state.diningMode === 'dine_in' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-white'}">Dine-in</button>
+                <button type="button" data-action="set-dining" data-mode="takeaway"
+                  class="py-1.5 rounded-lg text-xs font-bold transition ${state.diningMode === 'takeaway' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-white'}">Takeaway</button>
+              </div>
+
+              <div class="hidden md:flex items-center gap-2 shrink-0">
+                ${state.customer ? `
+                  <button type="button" data-action="open-customer-profile"
+                    class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-100 text-xs font-bold transition max-w-[150px]">
+                    <i data-lucide="user-check" class="w-3.5 h-3.5 text-red-400 shrink-0"></i>
+                    <span class="truncate">${esc(state.customer.name.split(' ')[0])}</span>
+                  </button>
+                ` : `
+                  <button type="button" data-action="open-customer-login"
+                    class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-100 text-xs font-bold transition">
+                    <i data-lucide="log-in" class="w-3.5 h-3.5 text-red-400 shrink-0"></i>
+                    <span>Log in</span>
+                  </button>
+                `}
                 <div class="inline-flex rounded-lg bg-zinc-900 p-0.5 border border-zinc-800">
                   <button type="button" data-action="set-dining" data-mode="dine_in"
-                    class="px-2.5 py-1.5 rounded-md text-[11px] sm:text-xs font-bold transition ${state.diningMode === 'dine_in' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-white'}">Dine-in</button>
+                    class="px-2.5 py-1.5 rounded-md text-xs font-bold transition ${state.diningMode === 'dine_in' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-white'}">Dine-in</button>
                   <button type="button" data-action="set-dining" data-mode="takeaway"
-                    class="px-2.5 py-1.5 rounded-md text-[11px] sm:text-xs font-bold transition ${state.diningMode === 'takeaway' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-white'}">Takeaway</button>
+                    class="px-2.5 py-1.5 rounded-md text-xs font-bold transition ${state.diningMode === 'takeaway' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-white'}">Takeaway</button>
                 </div>
 
                 <nav class="hidden md:flex items-center gap-1 bg-zinc-900 p-1 rounded-xl border border-zinc-800">
@@ -1167,7 +1482,7 @@
                         <button type="button" data-action="select-category" data-category="${esc(cat)}" aria-label="${esc(cat)}"
                           class="flex flex-col items-center shrink-0 w-[104px] sm:w-auto rounded-2xl p-2 transition text-center relative group ${active ? 'bg-red-600/15 border-2 border-red-600 shadow-lg shadow-black/50' : 'bg-[#15151a] border border-zinc-800 hover:border-zinc-600'}">
                           <div class="w-full h-20 sm:h-24 rounded-xl overflow-hidden bg-zinc-900">
-                            ${thumb ? `<img src="${esc(thumb)}" alt="${esc(cat)}" class="w-full h-full object-cover transition duration-300 group-hover:scale-105" />` : `<div class="w-full h-full flex items-center justify-center text-zinc-300"><i data-lucide="utensils-crossed" class="w-7 h-7"></i></div>`}
+                            ${thumb ? `<img src="${esc(thumb)}" alt="${esc(cat)}" loading="lazy" class="w-full h-full object-cover transition duration-300 group-hover:scale-105" />` : `<div class="w-full h-full flex items-center justify-center text-zinc-300"><i data-lucide="utensils-crossed" class="w-7 h-7"></i></div>`}
                           </div>
                           <span class="mt-2 text-sm font-extrabold tracking-tight ${active ? 'text-white' : 'text-zinc-200'}">${esc(shortLabel)}</span>
                           <span class="text-[11px] font-medium ${active ? 'text-red-300' : 'text-zinc-400'}">${count} ${count === 1 ? 'item' : 'items'}</span>
@@ -1200,13 +1515,13 @@
                 </div>
               ` : `
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
-                  ${filteredMenu.map((item) => {
+                  ${filteredMenu.map((item, idx) => {
                     const qty = state.cart[item.id] || 0;
                     const unavailable = !item.is_available;
                     return `
                       <article class="food-card flex flex-col rounded-2xl overflow-hidden bg-[#15151a] border ${unavailable ? 'border-zinc-800/70 opacity-75' : 'border-zinc-800'} transition">
                         <div class="relative aspect-[16/10] sm:aspect-[4/3] overflow-hidden bg-zinc-900">
-                          <img src="${esc(item.image_url)}" alt="${esc(item.name)}"
+                          <img src="${esc(item.image_url)}" alt="${esc(item.name)}" ${idx >= 2 ? 'loading="lazy"' : ''}
                             class="w-full h-full object-cover card-img-zoom ${unavailable ? 'grayscale brightness-50' : ''}" />
                           <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent"></div>
                           <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[11px] font-bold bg-black/80 text-zinc-100">${esc(item.category)}</span>
@@ -1291,12 +1606,12 @@
           <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0b0b0d] border-t border-zinc-800/90 safe-pb">
             <div class="grid grid-cols-3 h-14 max-w-md mx-auto">
               <button type="button" data-action="customer-tab" data-tab="menu"
-                class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${state.customerTab === 'menu' ? 'text-red-500' : 'text-zinc-400'}">
+                class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${state.customerTab === 'menu' ? 'text-red-400' : 'text-zinc-400'}">
                 <i data-lucide="book-open" class="w-5 h-5"></i>
                 <span>Menu</span>
               </button>
               <button type="button" data-action="customer-tab" data-tab="cart"
-                class="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${state.customerTab === 'cart' ? 'text-red-500' : 'text-zinc-400'}">
+                class="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${state.customerTab === 'cart' ? 'text-red-400' : 'text-zinc-400'}">
                 <div class="relative">
                   <i data-lucide="shopping-cart" class="w-5 h-5"></i>
                   ${cartInfo.totalQty > 0 ? `<span class="absolute -top-1.5 -right-2.5 px-1.5 rounded-full bg-red-600 text-white text-[10px] font-extrabold">${cartInfo.totalQty}</span>` : ''}
@@ -1304,7 +1619,7 @@
                 <span>Cart</span>
               </button>
               <button type="button" data-action="customer-tab" data-tab="orders"
-                class="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${state.customerTab === 'orders' ? 'text-red-500' : 'text-zinc-400'}">
+                class="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${state.customerTab === 'orders' ? 'text-red-400' : 'text-zinc-400'}">
                 <div class="relative">
                   <i data-lucide="clock" class="w-5 h-5"></i>
                   ${activeOrderCount > 0 ? `<span class="absolute -top-1.5 -right-2.5 px-1.5 rounded-full bg-red-600 text-white text-[10px] font-extrabold">${activeOrderCount}</span>` : ''}
@@ -1398,7 +1713,7 @@
                               <div class="w-8 h-8 rounded-full flex items-center justify-center mb-1 border ${done ? 'bg-red-600 border-red-500 text-white' : 'bg-zinc-900 border-zinc-700 text-zinc-500'} ${active ? 'ring-4 ring-red-600/25' : ''}">
                                 <i data-lucide="${step.icon}" class="w-4 h-4"></i>
                               </div>
-                              <span class="text-[11px] font-bold leading-tight ${done ? 'text-white' : 'text-zinc-500'}">${step.label}</span>
+                              <span class="text-[11px] font-bold leading-tight ${done ? 'text-white' : 'text-zinc-400'}">${step.label}</span>
                             </div>
                           `;
                         }).join('')}
@@ -1408,19 +1723,19 @@
 
                   <div class="pt-2 border-t border-zinc-800/80 space-y-1 text-xs sm:text-sm">
                     ${order.items.map((it) => `<div class="flex justify-between text-zinc-300"><span>${it.qty} × ${esc(it.name)}</span><span>${formatRupees(it.unitPrice * it.qty)}</span></div>`).join('')}
-                    ${order.dining_mode === 'takeaway' && order.packaging_total > 0 ? `<div class="flex justify-between text-xs text-zinc-400"><span>Takeaway packaging</span><span>${formatRupees(order.packaging_total)}</span></div>` : ''}
+                    ${order.dining_mode === 'takeaway' && order.packaging_total > 0 ? `<div class="flex justify-between text-xs text-zinc-400"><span>Takeaway packaging (${formatPackagingBreakdown(order.items)})</span><span>${formatRupees(order.packaging_total)}</span></div>` : ''}
                     <div class="flex justify-between text-xs text-zinc-400"><span>Platform fee (supports ordering service)</span><span>${formatRupees(order.platform_fee)}</span></div>
                   </div>
 
                   ${state.orderAdjustments[order.id] && state.orderAdjustments[order.id].type === 'refunded' ? `
                     <div class="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 text-xs font-semibold flex items-center gap-2">
                       <i data-lucide="rotate-ccw" class="w-4 h-4 text-emerald-400 shrink-0"></i>
-                      <span>Order edited — ${formatRupees(state.orderAdjustments[order.id].amount)} refunded (simulated demo).</span>
+                      <span>Order edited — ${formatRupees(state.orderAdjustments[order.id].amount)} refunded.</span>
                     </div>
                   ` : state.orderAdjustments[order.id] && state.orderAdjustments[order.id].type === 'extra_paid' ? `
                     <div class="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs font-semibold flex items-center gap-2">
                       <i data-lucide="check-circle-2" class="w-4 h-4 text-amber-400 shrink-0"></i>
-                      <span>Order edited — extra ${formatRupees(state.orderAdjustments[order.id].amount)} paid (simulated demo).</span>
+                      <span>Order edited — extra ${formatRupees(state.orderAdjustments[order.id].amount)} paid.</span>
                     </div>
                   ` : ''}
 
@@ -1525,18 +1840,22 @@
           </div>
 
           <div class="rounded-2xl bg-[#15151a] border border-zinc-800 p-4 space-y-4">
-            <div>
-              <label for="customer-name-input" class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Your name (for pickup callout)</label>
-              <input id="customer-name-input" type="text" value="${esc(state.customerName)}" placeholder="e.g., Priya Nair"
-                class="w-full px-3.5 py-3 rounded-xl bg-zinc-900 border border-zinc-700 text-white placeholder-zinc-400 text-sm focus:outline-none focus:border-red-500" />
-            </div>
+            ${state.customer ? `
+              <div class="p-3 rounded-xl bg-zinc-900/90 border border-zinc-700 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Ordering as</p>
+                  <p class="text-sm font-extrabold text-white truncate">${esc(state.customer.name)} <span class="text-xs font-normal text-zinc-400">• ${esc(state.customer.phone)}</span></p>
+                </div>
+                <button type="button" data-action="open-customer-profile" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-200 shrink-0">Edit profile</button>
+              </div>
+            ` : ''}
 
             <div>
-              <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Demo payment method</label>
+              <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Payment method</label>
               <div class="space-y-2">
                 ${[
-                  { id: 'upi_sim', title: 'UPI (Simulated demo)', desc: 'Simulated instant payment — no UPI PIN collected', icon: 'smartphone' },
-                  { id: 'card_sim', title: 'Credit / Debit Card (Simulated demo)', desc: 'Simulated demo only — no card details collected', icon: 'credit-card' },
+                  { id: 'upi_sim', title: 'UPI', desc: 'Instant payment at checkout', icon: 'smartphone' },
+                  { id: 'card_sim', title: 'Credit / Debit Card', desc: 'Pay online at checkout', icon: 'credit-card' },
                   { id: 'cash_at_takeaway', title: 'Cash at takeaway (CAT)', desc: 'Pay cash at counter (unpaid until owner marks received)', icon: 'banknote' }
                 ].map((opt) => `
                   <button type="button" data-action="set-payment" data-method="${opt.id}"
@@ -1549,21 +1868,33 @@
                   </button>
                 `).join('')}
               </div>
-              <p class="text-xs text-zinc-300 mt-2.5 p-3 rounded-xl bg-zinc-900/90 border border-zinc-800">
-                Prototype only: Online payments are simulated. No real money is charged and no card/UPI details are collected or stored.
-              </p>
             </div>
 
             <div class="p-4 rounded-2xl bg-black/70 border border-zinc-800 space-y-2 text-sm">
               <p class="text-xs font-bold uppercase tracking-wider text-zinc-400">Bill breakdown</p>
               <div class="flex justify-between text-zinc-200"><span>Item subtotal</span><span class="font-semibold">${formatRupees(cartInfo.subtotal)}</span></div>
-              ${state.diningMode === 'takeaway' ? `<div class="flex justify-between text-amber-300"><span>Takeaway packaging</span><span class="font-semibold">${formatRupees(cartInfo.packagingTotal)}</span></div>` : ''}
+              ${state.diningMode === 'takeaway' && cartInfo.packagingTotal > 0 ? `
+                <div class="flex justify-between items-start text-amber-300">
+                  <div>
+                    <span>Takeaway packaging</span>
+                    <p class="text-xs text-amber-200/80">${formatPackagingBreakdown(cartInfo.lineItems)}</p>
+                  </div>
+                  <span class="font-semibold">${formatRupees(cartInfo.packagingTotal)}</span>
+                </div>
+              ` : ''}
               <div class="flex justify-between items-start text-zinc-200">
                 <div><span>Platform fee</span><p class="text-xs text-zinc-400">Supports the ordering service</p></div>
                 <span class="font-semibold">${formatRupees(cartInfo.platformFee)}</span>
               </div>
               <div class="pt-2.5 mt-1.5 border-t border-zinc-800 flex justify-between text-base font-black text-white"><span>Total</span><span>${formatRupees(cartInfo.total)}</span></div>
             </div>
+
+            ${state.orderError ? `
+              <div class="p-3 rounded-xl bg-red-950/80 border border-red-700 text-red-200 text-xs flex items-center justify-between gap-2">
+                <span>${esc(state.orderError)}</span>
+                <button type="button" data-action="place-order" ${state.submitting ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg bg-red-600 text-white font-bold shrink-0">Retry</button>
+              </div>
+            ` : ''}
 
             <button type="button" data-action="place-order" ${state.submitting || !state.settings.accepting_orders ? 'disabled' : ''}
               class="w-full min-h-[52px] py-3.5 px-4 rounded-xl bg-red-600 hover:bg-red-500 disabled:bg-zinc-700 disabled:text-zinc-400 text-white font-extrabold text-base flex items-center justify-center gap-2 shadow-lg">
@@ -1583,7 +1914,7 @@
               <i data-lucide="shield-check" class="w-6 h-6"></i>
             </div>
             <h1 class="text-xl font-extrabold text-slate-900">RestoGo Owner Sign-In</h1>
-            <p class="text-sm text-slate-600 mt-1">Enter your owner passcode to manage orders, update the menu, or reset demo data.</p>
+            <p class="text-sm text-slate-600 mt-1">Enter your owner passcode to manage orders, update the menu, or reset canteen data.</p>
             ${state.ownerLoginError ? `<div class="mt-3.5 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium">${esc(state.ownerLoginError)}</div>` : ''}
             <form id="owner-login-form" class="mt-4 space-y-3.5">
               <div>
@@ -1634,6 +1965,12 @@
               </div>
 
               <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-action="toggle-owner-sound"
+                  class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition ${state.ownerSoundEnabled ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 bg-white hover:bg-slate-100 text-slate-700'}"
+                  title="Toggle audible chime for new orders">
+                  <i data-lucide="${state.ownerSoundEnabled ? 'volume-2' : 'volume-x'}" class="w-3.5 h-3.5"></i>
+                  <span>${state.ownerSoundEnabled ? 'Sound On' : 'Sound Off'}</span>
+                </button>
                 <button type="button" data-action="retry-load"
                   class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold">
                   <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
@@ -1683,7 +2020,7 @@
               </div>
 
               <button type="button" data-action="toggle-pause" ${state.submitting ? 'disabled' : ''}
-                class="min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 ${state.settings.accepting_orders ? 'bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}">
+                class="min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 ${state.settings.accepting_orders ? 'bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300' : 'bg-emerald-700 hover:bg-emerald-800 text-white'}">
                 <i data-lucide="${state.settings.accepting_orders ? 'pause-circle' : 'play-circle'}" class="w-4 h-4"></i>
                 <span>${state.settings.accepting_orders ? 'Pause orders' : 'Resume orders'}</span>
               </button>
@@ -1697,7 +2034,10 @@
                 </div>
                 ${unseenCancellations.map((c) => `
                   <div class="bg-white rounded-xl border border-red-200 p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
-                    <span><strong>${esc(c.order_number)}</strong> (${esc(c.customer_name)}) — ${c.items.map((i) => `${i.qty}× ${esc(i.name)}`).join(', ')}</span>
+                    <div>
+                      <span><strong>${esc(c.order_number)}</strong> (${esc(c.customer_name)}) — ${c.items.map((i) => `${i.qty}× ${esc(i.name)}`).join(', ')}</span>
+                      ${c.cancelled_at ? `<p class="text-[11px] text-red-700 font-semibold mt-0.5">Cancelled ${timeAgo(c.cancelled_at)} (${formatClockTime(c.cancelled_at)})</p>` : ''}
+                    </div>
                     <button type="button" data-action="dismiss-cancellation" data-id="${esc(c.id)}" ${state.submitting ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">Dismiss</button>
                   </div>
                 `).join('')}
@@ -1792,7 +2132,7 @@
                         ${order.dining_mode === 'takeaway' ? 'Takeaway' : 'Dine-in'}
                       </span>
                     </div>
-                    <p class="text-xs text-slate-600 mt-1">${timeAgo(order.created_at)} (${formatClockTime(order.created_at)}) • ${esc(paymentMethodLabel(order.payment_method))}</p>
+                    <p class="text-xs text-slate-600 mt-1">${timeAgo(order.created_at)} (${formatClockTime(order.created_at)}) • ${esc(paymentMethodLabel(order.payment_method))}${order.customer_phone ? ` • ${esc(order.customer_phone)}` : ''}</p>
                   </div>
                   <div class="text-right shrink-0">
                     <p class="${isNew ? 'text-xl' : 'text-lg'} font-black text-slate-900">${formatRupees(order.total)}</p>
@@ -1826,7 +2166,7 @@
                     ` : ''}
                     ${isAccepted ? `
                       <button type="button" data-action="order-action" data-id="${esc(order.id)}" data-op="mark_ready" ${state.submitting ? 'disabled' : ''}
-                        class="min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-sm flex items-center gap-1.5">
+                        class="min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-bold text-sm flex items-center gap-1.5">
                         <i data-lucide="check-circle-2" class="w-4 h-4"></i><span>Mark ready</span>
                       </button>
                     ` : ''}
@@ -1859,9 +2199,10 @@
                   <div>
                     <span class="font-extrabold text-slate-900">${esc(o.order_number)}</span>
                     <span class="text-slate-600"> • ${esc(o.customer_name)} • ${o.items.map((i) => `${i.qty}× ${esc(i.name)}`).join(', ')}</span>
+                    ${o.cancelled_at ? `<p class="text-[11px] text-slate-500 mt-0.5">Cancelled ${timeAgo(o.cancelled_at)} (${formatClockTime(o.cancelled_at)})</p>` : ''}
                   </div>
-                  <span class="px-2 py-0.5 rounded-full font-bold ${o.status === 'cancelled' ? 'bg-slate-100 text-slate-700' : 'bg-red-50 text-red-700'}">
-                    ${o.status === 'cancelled' ? 'Cancelled by customer' : 'Declined'}
+                  <span class="px-2 py-0.5 rounded-full font-bold bg-slate-100 text-slate-700">
+                    Cancelled by customer
                   </span>
                 </div>
               `).join('')}
@@ -1874,44 +2215,90 @@
     }
 
     function renderOwnerMenuTab() {
+      const categories = ['All', ...Array.from(new Set(state.menu.map((m) => m.category)))];
+      const q = state.ownerMenuSearch.trim().toLowerCase();
+      const filtered = state.menu.filter((item) => {
+        const matchCat = state.ownerMenuCategory === 'All' || item.category === state.ownerMenuCategory;
+        const matchQ = !q || item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q) || (item.description || '').toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
       return `
         <section class="space-y-3.5">
-          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 flex flex-wrap items-center justify-between gap-2.5">
-            <div>
-              <h2 class="text-base font-extrabold text-slate-900">Your Menu Items</h2>
-              <p class="text-xs text-slate-600">Switch any item off when it runs out. Customers see changes right away.</p>
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+              <div>
+                <h2 class="text-base font-extrabold text-slate-900">Your Menu Items</h2>
+                <p class="text-xs text-slate-600">Mark any item Available or Unavailable. Customers see changes right away.</p>
+              </div>
+              <button type="button" data-action="add-menu-item"
+                class="min-h-[42px] px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5">
+                <i data-lucide="plus" class="w-4 h-4"></i><span>Add menu item</span>
+              </button>
             </div>
-            <button type="button" data-action="add-menu-item"
-              class="min-h-[42px] px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5">
-              <i data-lucide="plus" class="w-4 h-4"></i><span>Add menu item</span>
-            </button>
+
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input id="owner-menu-search-input" type="search" value="${esc(state.ownerMenuSearch)}"
+                placeholder="Search menu items..."
+                class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:border-red-600 focus:bg-white" />
+            </div>
+
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" role="tablist" aria-label="Filter owner menu by category">
+              ${categories.map((cat) => {
+                const active = state.ownerMenuCategory === cat;
+                const shortLabel = cat === 'Breakfast & Tiffin' ? 'Tiffin' : cat === 'Meals & Wraps' ? 'Meals' : cat === 'Quick Snacks' ? 'Snacks' : cat;
+                const count = cat === 'All' ? state.menu.length : state.menu.filter((m) => m.category === cat).length;
+                return `
+                  <button type="button" data-action="owner-menu-category" data-category="${esc(cat)}"
+                    class="shrink-0 min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold border transition ${active ? 'bg-red-600 border-red-600 text-white shadow-sm' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'}">
+                    ${esc(shortLabel)} <span class="${active ? 'text-red-100' : 'text-slate-500'}">(${count})</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
           </div>
 
-          <div class="space-y-2.5">
-            ${state.menu.map((item) => `
-              <div class="bg-white rounded-2xl border ${item.is_available ? 'border-slate-200' : 'border-slate-300 bg-slate-50/70'} p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div class="flex items-start gap-3 min-w-0">
-                  <img src="${esc(item.image_url)}" alt="${esc(item.name)}" class="w-16 h-14 rounded-xl object-cover shrink-0 ${!item.is_available ? 'grayscale opacity-60' : ''}" />
-                  <div class="min-w-0">
-                    <h3 class="text-sm sm:text-base font-extrabold text-slate-900 truncate">${esc(item.name)}</h3>
-                    <p class="text-xs sm:text-sm font-bold text-slate-800 mt-0.5">${formatRupees(item.price)} <span class="text-xs font-normal text-slate-500">• Pack: ${formatRupees(item.packaging_charge)} / item</span></p>
-                    <p class="text-[11px] text-slate-500 mt-0.5">${item.is_available ? 'Available for ordering.' : "Customers can't order this item while it's unavailable."}</p>
+          ${filtered.length === 0 ? `
+            <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center">
+              <i data-lucide="search-x" class="w-8 h-8 text-slate-400 mx-auto mb-2"></i>
+              <h3 class="text-sm font-extrabold text-slate-900">No menu items match your filter</h3>
+              <button type="button" data-action="clear-owner-menu-filter" class="mt-3 px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold">Show all items</button>
+            </div>
+          ` : `
+            <div class="space-y-2.5">
+              ${filtered.map((item) => `
+                <div class="bg-white rounded-2xl border ${item.is_available ? 'border-slate-200' : 'border-slate-300 bg-slate-50/70'} p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div class="flex items-start gap-3 min-w-0">
+                    <img src="${esc(item.image_url)}" alt="${esc(item.name)}" loading="lazy" class="w-16 h-14 rounded-xl object-cover shrink-0 ${!item.is_available ? 'grayscale opacity-60' : ''}" />
+                    <div class="min-w-0">
+                      <h3 class="text-sm sm:text-base font-extrabold text-slate-900 truncate">${esc(item.name)}</h3>
+                      <p class="text-xs sm:text-sm font-bold text-slate-800 mt-0.5">${formatRupees(item.price)} <span class="text-xs font-normal text-slate-500">• Pack: ${formatRupees(item.packaging_charge)} / item</span></p>
+                      <p class="text-[11px] text-slate-600 mt-0.5">${item.is_available ? 'Available for ordering.' : "Customers can't order this item while it's unavailable."}</p>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <div class="inline-flex rounded-xl border border-slate-300 bg-slate-100 p-0.5 flex-1 sm:flex-none" role="group" aria-label="Availability for ${esc(item.name)}">
+                      <button type="button" data-action="set-item-avail" data-id="${esc(item.id)}" data-avail="true" ${state.submitting ? 'disabled' : ''}
+                        aria-pressed="${item.is_available ? 'true' : 'false'}"
+                        class="min-h-[38px] flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-bold transition ${item.is_available ? 'bg-emerald-700 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
+                        Available
+                      </button>
+                      <button type="button" data-action="set-item-avail" data-id="${esc(item.id)}" data-avail="false" ${state.submitting ? 'disabled' : ''}
+                        aria-pressed="${!item.is_available ? 'true' : 'false'}"
+                        class="min-h-[38px] flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-bold transition ${!item.is_available ? 'bg-red-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
+                        Unavailable
+                      </button>
+                    </div>
+                    <button type="button" data-action="edit-menu-item" data-id="${esc(item.id)}"
+                      class="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1">
+                      <i data-lucide="pencil" class="w-3.5 h-3.5"></i><span>Edit</span>
+                    </button>
                   </div>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
-                  <button type="button" data-action="toggle-item" data-id="${esc(item.id)}" ${state.submitting ? 'disabled' : ''}
-                    class="min-h-[40px] flex-1 sm:flex-none px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 ${item.is_available ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-slate-200 border-slate-300 text-slate-700'}">
-                    <span class="w-2.5 h-2.5 rounded-full ${item.is_available ? 'bg-emerald-500' : 'bg-slate-500'}"></span>
-                    <span>${item.is_available ? 'Available' : 'Unavailable'}</span>
-                  </button>
-                  <button type="button" data-action="edit-menu-item" data-id="${esc(item.id)}"
-                    class="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold flex items-center gap-1">
-                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i><span>Edit</span>
-                  </button>
-                </div>
-              </div>
-            `).join('')}
-          </div>
+              `).join('')}
+            </div>
+          `}
         </section>
       `;
     }
@@ -1955,7 +2342,7 @@
               <p class="text-sm mt-2 ${isDark ? 'text-zinc-300' : 'text-slate-600'}">${esc(state.modal.message)}</p>
               <div class="mt-5 flex justify-end gap-2">
                 <button type="button" data-action="close-modal" class="min-h-[42px] px-4 py-2 rounded-xl font-bold text-sm border ${isDark ? 'border-zinc-700 bg-zinc-800 text-zinc-200' : 'border-slate-300 bg-white text-slate-700'}">${esc(state.modal.cancelLabel || 'Cancel')}</button>
-                <button type="button" data-action="confirm-modal" class="min-h-[42px] px-4 py-2 rounded-xl font-bold text-sm text-white ${state.modal.danger ? 'bg-red-600' : 'bg-emerald-600'}">${esc(state.modal.confirmLabel || 'Confirm')}</button>
+                <button type="button" data-action="confirm-modal" class="min-h-[42px] px-4 py-2 rounded-xl font-bold text-sm text-white ${state.modal.danger ? 'bg-red-600' : 'bg-emerald-700'}">${esc(state.modal.confirmLabel || 'Confirm')}</button>
               </div>
             </div>
           </div>
@@ -1975,9 +2362,9 @@
           : bill.lineItems.length === 0
             ? 'Add at least 1 item'
             : bill.extraToPay > 0
-              ? `Pay extra ${formatRupees(bill.extraToPay)} (demo) & update`
+              ? `Pay extra ${formatRupees(bill.extraToPay)} & update`
               : bill.refundAmount > 0
-                ? `Update order & refund ${formatRupees(bill.refundAmount)} (demo)`
+                ? `Update order & refund ${formatRupees(bill.refundAmount)}`
                 : 'Save updated order';
 
         root.innerHTML = `
@@ -2021,11 +2408,11 @@
                 <div class="p-4 rounded-2xl bg-black/75 border border-zinc-800 space-y-1.5 text-sm">
                   <p class="text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1">Updated bill</p>
                   <div class="flex justify-between text-zinc-300"><span>New item subtotal</span><span class="font-semibold">${formatRupees(bill.subtotal)}</span></div>
-                  ${m.diningMode === 'takeaway' ? `<div class="flex justify-between text-amber-300"><span>Takeaway packaging</span><span class="font-semibold">${formatRupees(bill.packagingTotal)}</span></div>` : ''}
+                  ${m.diningMode === 'takeaway' && bill.packagingTotal > 0 ? `<div class="flex justify-between text-amber-300"><span>Takeaway packaging (${formatPackagingBreakdown(bill.lineItems)})</span><span class="font-semibold">${formatRupees(bill.packagingTotal)}</span></div>` : ''}
                   <div class="flex justify-between text-zinc-300"><span>Platform fee</span><span class="font-semibold">${formatRupees(bill.platformFee)}</span></div>
                   <div class="flex justify-between text-base font-black text-white pt-2 mt-1 border-t border-zinc-800"><span>Updated total</span><span>${formatRupees(bill.newTotal)}</span></div>
                   <div class="flex justify-between text-xs text-zinc-400 pt-1">
-                    <span>${bill.isPrepaid ? 'Already paid (demo)' : 'Previous cash total'}</span>
+                    <span>${bill.isPrepaid ? 'Already paid' : 'Previous cash total'}</span>
                     <span class="font-semibold">${formatRupees(m.originalTotal)}</span>
                   </div>
 
@@ -2042,8 +2429,8 @@
                       ` : bill.refundAmount > 0 ? `
                         <div class="mt-2.5 p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/50 flex items-center justify-between gap-2">
                           <div>
-                            <p class="text-xs font-extrabold text-emerald-200">Refund amount (simulated demo)</p>
-                            <p class="text-[11px] text-emerald-200/80">Difference refunded to your demo payment method</p>
+                            <p class="text-xs font-extrabold text-emerald-200">Refund amount</p>
+                            <p class="text-[11px] text-emerald-200/80">Difference refunded to your payment method</p>
                           </div>
                           <span class="text-lg font-black text-emerald-300 shrink-0">${formatRupees(bill.refundAmount)}</span>
                         </div>
@@ -2060,7 +2447,6 @@
                   ) : ''}
                 </div>
 
-                <p class="text-[11px] text-zinc-400 text-center">Prototype only: Extra payments and refunds are simulated. No real money is charged or refunded.</p>
               </div>
 
               <div class="p-4 border-t border-zinc-800 bg-[#0e0e12] shrink-0">
@@ -2082,7 +2468,7 @@
               <div class="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between">
                 <div>
                   <h3 class="text-base font-extrabold">Order ${esc(o.order_number)} Details</h3>
-                  <p class="text-xs text-slate-500">${esc(o.customer_name)} • ${o.dining_mode === 'takeaway' ? 'Takeaway' : 'Dine-in'}</p>
+                  <p class="text-xs text-slate-500">${esc(o.customer_name)}${o.customer_phone ? ` • ${esc(o.customer_phone)}` : ''} • ${o.dining_mode === 'takeaway' ? 'Takeaway' : 'Dine-in'}</p>
                 </div>
                 <button type="button" data-action="close-modal" class="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-bold text-slate-700">Close</button>
               </div>
@@ -2099,7 +2485,7 @@
                 </div>
                 <div class="border-t border-slate-200 pt-2.5 space-y-1">
                   <div class="flex justify-between text-slate-600"><span>Subtotal</span><span>${formatRupees(o.subtotal)}</span></div>
-                  ${o.dining_mode === 'takeaway' ? `<div class="flex justify-between text-slate-600"><span>Packaging</span><span>${formatRupees(o.packaging_total)}</span></div>` : ''}
+                  ${o.dining_mode === 'takeaway' && o.packaging_total > 0 ? `<div class="flex justify-between text-slate-600"><span>Packaging (${formatPackagingBreakdown(o.items)})</span><span>${formatRupees(o.packaging_total)}</span></div>` : ''}
                   <div class="flex justify-between text-slate-600"><span>Platform fee</span><span>${formatRupees(o.platform_fee)}</span></div>
                   <div class="flex justify-between text-base font-black pt-1.5 border-t border-slate-200"><span>Total</span><span>${formatRupees(o.total)}</span></div>
                 </div>
@@ -2155,6 +2541,90 @@
             </div>
           </div>
         `;
+      } else if (state.modal.type === 'customer_login') {
+        const valid = isCustomerLoginValid() && !state.submitting;
+        root.innerHTML = `
+          <div class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="w-full max-w-md bg-[#15151a] text-zinc-100 rounded-2xl border border-zinc-800 shadow-2xl overflow-hidden">
+              <div class="px-6 pt-5 pb-3 flex items-center justify-between">
+                <div>
+                  <h3 class="text-2xl font-extrabold text-white tracking-tight">Log in</h3>
+                  ${state.modal.fromCheckout ? '<p class="text-xs text-zinc-400 mt-0.5">Log in to place your order.</p>' : ''}
+                </div>
+                <button type="button" data-action="close-modal" aria-label="Close login"
+                  class="w-9 h-9 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 flex items-center justify-center text-zinc-300">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <form id="customer-login-form" novalidate class="px-6 pb-6 pt-2 space-y-4">
+                ${state.customerAuthError ? `
+                  <div class="p-3 rounded-xl bg-red-950/80 border border-red-700 text-red-200 text-xs font-medium">${esc(state.customerAuthError)}</div>
+                ` : ''}
+                <div>
+                  <label for="login-name-input" class="block text-xs font-bold text-zinc-300 mb-1.5">Full name <span class="text-red-400">*</span></label>
+                  <input id="login-name-input" name="name" type="text" autocomplete="name" value="${esc(state.authName)}"
+                    placeholder="Full Name"
+                    class="w-full px-3.5 py-3 rounded-xl bg-zinc-900 border border-zinc-700 text-white placeholder-zinc-500 text-sm focus:outline-none focus:border-red-500" />
+                </div>
+                <div>
+                  <label for="login-phone-input" class="block text-xs font-bold text-zinc-300 mb-1.5">Phone number <span class="text-red-400">*</span></label>
+                  <div class="flex items-center rounded-xl bg-zinc-900 border border-zinc-700 focus-within:border-red-500 overflow-hidden">
+                    <span class="px-3 py-3 text-sm font-semibold text-zinc-300 border-r border-zinc-700 bg-zinc-900/90 shrink-0 select-none">🇮🇳 +91</span>
+                    <input id="login-phone-input" name="phone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(state.authPhone)}"
+                      placeholder="Phone"
+                      class="w-full px-3.5 py-3 bg-transparent text-white placeholder-zinc-500 text-sm focus:outline-none" />
+                  </div>
+                </div>
+                <div>
+                  <label for="login-email-input" class="block text-xs font-bold text-zinc-300 mb-1.5">Email <span class="text-zinc-500 font-normal">(optional)</span></label>
+                  <input id="login-email-input" name="email" type="email" autocomplete="email" value="${esc(state.authEmail)}"
+                    placeholder="Email"
+                    class="w-full px-3.5 py-3 rounded-xl bg-zinc-900 border border-zinc-700 text-white placeholder-zinc-500 text-sm focus:outline-none focus:border-red-500" />
+                </div>
+                <button id="customer-login-submit" type="submit" ${valid ? '' : 'disabled'}
+                  class="${valid
+                    ? 'w-full min-h-[48px] py-3 px-4 rounded-xl bg-red-600 hover:bg-red-500 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg transition'
+                    : 'w-full min-h-[48px] py-3 px-4 rounded-xl bg-zinc-700 text-zinc-400 font-extrabold text-sm flex items-center justify-center gap-2 opacity-45 blur-[0.4px] cursor-not-allowed transition'}">
+                  <span>${state.submitting ? 'Logging in...' : 'Log in'}</span>
+                </button>
+              </form>
+            </div>
+          </div>
+        `;
+      } else if (state.modal.type === 'customer_profile' && state.customer) {
+        const c = state.customer;
+        root.innerHTML = `
+          <div class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="w-full max-w-md bg-[#15151a] text-zinc-100 rounded-2xl border border-zinc-800 shadow-2xl overflow-hidden">
+              <div class="px-5 py-4 border-b border-zinc-800 flex items-center justify-between">
+                <h3 class="text-base font-extrabold text-white">Your Profile</h3>
+                <button type="button" data-action="close-modal" class="px-2.5 py-1 rounded-lg bg-zinc-800 text-xs font-bold text-zinc-200">Close</button>
+              </div>
+              <form id="customer-profile-form" class="p-5 space-y-3.5">
+                ${state.customerAuthError ? `<div class="p-3 rounded-xl bg-red-950/80 border border-red-700 text-red-200 text-xs font-medium">${esc(state.customerAuthError)}</div>` : ''}
+                <div>
+                  <label class="block text-xs font-bold text-zinc-300 mb-1">Full name</label>
+                  <input name="name" type="text" required value="${esc(c.name)}"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-sm focus:outline-none focus:border-red-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-zinc-300 mb-1">Email address <span class="text-zinc-500 font-normal">(optional)</span></label>
+                  <input name="email" type="email" value="${esc(c.email)}"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-sm focus:outline-none focus:border-red-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-zinc-300 mb-1">Phone number</label>
+                  <input name="phone" type="tel" required value="${esc(c.phone)}"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-sm focus:outline-none focus:border-red-500" />
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-2">
+                  <button type="button" data-action="customer-signout" class="min-h-[42px] px-4 py-2 rounded-xl border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-xs font-bold">Sign out</button>
+                  <button type="submit" ${state.submitting ? 'disabled' : ''} class="min-h-[42px] px-5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-extrabold text-sm">${state.submitting ? 'Saving...' : 'Save changes'}</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        `;
       }
       if (window.lucide) window.lucide.createIcons({ nodes: [root] });
     }
@@ -2163,13 +2633,13 @@
       const app = document.getElementById('app');
       if (!app) return;
       const activeId = document.activeElement ? document.activeElement.id : null;
-      const selStart = activeId === 'menu-search-input' || activeId === 'customer-name-input' ? document.activeElement.selectionStart : null;
+      const selStart = (activeId === 'menu-search-input' || activeId === 'customer-name-input' || activeId === 'owner-menu-search-input') ? document.activeElement.selectionStart : null;
 
       app.innerHTML = renderDemoBar() + (state.role === 'customer' ? renderCustomerView() : renderOwnerDashboard());
       renderModal();
       if (window.lucide) window.lucide.createIcons();
 
-      if (activeId && (activeId === 'menu-search-input' || activeId === 'customer-name-input')) {
+      if (activeId && (activeId === 'menu-search-input' || activeId === 'customer-name-input' || activeId === 'owner-menu-search-input')) {
         const el = document.getElementById(activeId);
         if (el) {
           el.focus();
@@ -2189,15 +2659,21 @@
         case 'owner-tab': state.ownerTab = btn.dataset.tab; render(); break;
         case 'toggle-closed': state.showClosedOrders = !state.showClosedOrders; render(); break;
         case 'dismiss-placed': state.justPlacedOrderId = null; render(); break;
-        case 'set-dining': state.diningMode = btn.dataset.mode; render(); break;
+        case 'set-dining': state.diningMode = btn.dataset.mode; state.pendingOrderRequestId = null; state.orderError = ''; render(); break;
         case 'select-category': state.selectedCategory = btn.dataset.category; render(); break;
         case 'clear-search': state.searchQuery = ''; state.selectedCategory = 'All'; render(); break;
+        case 'open-customer-login': openCustomerLoginModal(false); break;
+        case 'open-customer-profile': openCustomerProfileModal(); break;
+        case 'customer-signout': customerSignOut(); break;
+        case 'toggle-owner-sound': toggleOwnerSound(); break;
+        case 'owner-menu-category': state.ownerMenuCategory = btn.dataset.category; render(); break;
+        case 'clear-owner-menu-filter': state.ownerMenuSearch = ''; state.ownerMenuCategory = 'All'; render(); break;
         case 'cart-inc': setCartQty(btn.dataset.id, 1); break;
         case 'cart-dec': setCartQty(btn.dataset.id, -1); break;
         case 'cart-remove': removeFromCart(btn.dataset.id); break;
         case 'open-cart': state.customerTab = 'cart'; window.scrollTo(0, 0); render(); break;
         case 'close-cart': state.customerTab = 'menu'; window.scrollTo(0, 0); render(); break;
-        case 'set-payment': state.paymentMethod = btn.dataset.method; render(); break;
+        case 'set-payment': state.paymentMethod = btn.dataset.method; state.pendingOrderRequestId = null; state.orderError = ''; render(); break;
         case 'place-order': placeOrder(); break;
         case 'edit-order': openEditOrder(btn.dataset.id); break;
         case 'edit-qty-inc': adjustEditQty(btn.dataset.id, 1); break;
@@ -2205,10 +2681,9 @@
         case 'save-edit-order': submitEditOrder(); break;
         case 'cancel-order': requestCancelOrder(btn.dataset.id); break;
         case 'order-action': performOrderAction(btn.dataset.id, btn.dataset.op); break;
-        case 'decline-order': requestDeclineOrder(btn.dataset.id); break;
         case 'dismiss-cancellation': performOrderAction(btn.dataset.id, 'dismiss_cancellation'); break;
         case 'toggle-pause': togglePauseOrders(); break;
-        case 'toggle-item': toggleItemAvailability(btn.dataset.id); break;
+        case 'set-item-avail': setItemAvailability(btn.dataset.id, btn.dataset.avail === 'true'); break;
         case 'add-menu-item': openMenuForm(null); break;
         case 'edit-menu-item': openMenuForm(btn.dataset.id); break;
         case 'order-detail': openOrderDetailModal(btn.dataset.id); break;
@@ -2222,12 +2697,17 @@
 
     document.addEventListener('input', (e) => {
       if (e.target.id === 'menu-search-input') { state.searchQuery = e.target.value; render(); }
-      else if (e.target.id === 'customer-name-input') { state.customerName = e.target.value; }
+      else if (e.target.id === 'owner-menu-search-input') { state.ownerMenuSearch = e.target.value; render(); }
+      else if (e.target.id === 'login-name-input') { state.authName = e.target.value; updateLoginSubmitButtonState(); }
+      else if (e.target.id === 'login-phone-input') { state.authPhone = e.target.value; updateLoginSubmitButtonState(); }
+      else if (e.target.id === 'login-email-input') { state.authEmail = e.target.value; }
     });
 
     document.addEventListener('submit', (e) => {
       if (e.target.id === 'owner-login-form') submitOwnerLogin(e);
       else if (e.target.id === 'menu-item-form') saveMenuForm(e);
+      else if (e.target.id === 'customer-login-form') submitCustomerLogin(e);
+      else if (e.target.id === 'customer-profile-form') submitCustomerProfile(e);
     });
 
     window.addEventListener('storage', (e) => {

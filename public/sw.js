@@ -1,5 +1,5 @@
 // RestoGo Service Worker — enables standalone PWA install while keeping live /api/* network-only.
-const CACHE_NAME = 'restogo-shell-v7';
+const CACHE_NAME = 'restogo-shell-v9';
 const SHELL_ASSETS = [
   '/',
   '/manifest.webmanifest',

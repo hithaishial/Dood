@@ -1,11 +1,15 @@
-// Data access layer supporting Supabase Postgres (via server-only Service Role Key)
-// and a local JSON file fallback when SUPABASE_URL is not set (for local development).
+// Data store layer: uses Supabase Postgres REST API when SUPABASE_URL & SUPABASE_SERVICE_ROLE_KEY
+// are configured (Vercel production), and falls back to a local JSON file during local `npm run dev`.
+// All billing calculations (subtotal, takeaway packaging, ₹2 platform fee, total) and
+// customer OTP authentication happen strictly server-side.
 
 const fs = require('fs');
 const path = require('path');
-const { PLATFORM_FEE, getInitialSettings, getInitialMenu, getInitialOrders } = require('./seed');
+const crypto = require('crypto');
+const { createSeedData } = require('./seed');
 
-const LOCAL_DB_PATH = path.join(process.cwd(), '.local-demo-data.json');
+const LOCAL_DATA_PATH = path.join(process.cwd(), '.local-demo-data.json');
+const PLATFORM_FEE = 2;
 
 function useSupabase() {
   return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -16,84 +20,326 @@ async function sbFetch(endpoint, options = {}) {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const headers = {
     apikey: key,
+    // Supabase's new opaque sb_secret_... keys use apikey header only (omitting Authorization: Bearer)
     ...(key.startsWith('sb_secret_') ? {} : { Authorization: `Bearer ${key}` }),
     'Content-Type': 'application/json',
     ...(options.headers || {})
   };
-  const resp = await fetch(`${baseUrl}/rest/v1/${endpoint}`, {
+  const res = await fetch(`${baseUrl}/rest/v1/${endpoint}`, {
     ...options,
     headers
   });
-  if (!resp.ok) {
-    const errText = await resp.text();
-    throw new Error(`Supabase error (${resp.status}): ${errText}`);
+  const text = await res.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = text;
   }
-  const text = await resp.text();
-  return text ? JSON.parse(text) : null;
+  if (!res.ok) {
+    const msg = (data && (data.message || data.error_description || data.hint)) || `Supabase error (${res.status})`;
+    const err = new Error(msg);
+    err.statusCode = res.status;
+    throw err;
+  }
+  return data;
 }
 
-// --- Local JSON file store fallback ---
 function readLocalDb() {
-  if (!fs.existsSync(LOCAL_DB_PATH)) {
-    const initial = {
-      settings: getInitialSettings(),
-      menu: getInitialMenu(),
-      orders: getInitialOrders()
-    };
-    fs.writeFileSync(LOCAL_DB_PATH, JSON.stringify(initial, null, 2), 'utf8');
-    return initial;
+  if (!fs.existsSync(LOCAL_DATA_PATH)) {
+    const seed = createSeedData();
+    fs.writeFileSync(LOCAL_DATA_PATH, JSON.stringify(seed, null, 2), 'utf8');
+    return seed;
   }
-  return JSON.parse(fs.readFileSync(LOCAL_DB_PATH, 'utf8'));
+  try {
+    const parsed = JSON.parse(fs.readFileSync(LOCAL_DATA_PATH, 'utf8'));
+    if (!Array.isArray(parsed.customers)) parsed.customers = [];
+    return parsed;
+  } catch {
+    const seed = createSeedData();
+    fs.writeFileSync(LOCAL_DATA_PATH, JSON.stringify(seed, null, 2), 'utf8');
+    return seed;
+  }
 }
 
 function writeLocalDb(data) {
-  fs.writeFileSync(LOCAL_DB_PATH, JSON.stringify(data, null, 2), 'utf8');
+  fs.writeFileSync(LOCAL_DATA_PATH, JSON.stringify(data, null, 2), 'utf8');
 }
 
-// --- Public State Read ---
+function sanitizeCustomer(c) {
+  if (!c) return null;
+  return {
+    id: c.id,
+    name: c.name,
+    email: c.email,
+    phone: c.phone
+  };
+}
+
+function normalizeEmail(email) {
+  return String(email || '').trim().toLowerCase();
+}
+
+function normalizePhone(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) return digits.slice(1);
+  return digits;
+}
+
+function validateCustomerFields({ name, email, phone }) {
+  const cleanName = String(name || '').trim();
+  const cleanEmail = normalizeEmail(email);
+  const cleanPhone = normalizePhone(phone);
+  if (cleanName.length < 2 || cleanName.length > 60) {
+    throw Object.assign(new Error('Please enter your full name (2–60 characters).'), { statusCode: 400 });
+  }
+  if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw Object.assign(new Error('Please enter a valid email address.'), { statusCode: 400 });
+  }
+  if (cleanPhone.length < 10 || cleanPhone.length > 15) {
+    throw Object.assign(new Error('Please enter a valid 10-digit phone number.'), { statusCode: 400 });
+  }
+  return { cleanName, cleanEmail, cleanPhone };
+}
+
+// --- Customer Accounts (Phone-OTP Verified) ---
+async function getCustomerById(customerId) {
+  if (!customerId) return null;
+  if (useSupabase()) {
+    const rows = await sbFetch(`customers?id=eq.${encodeURIComponent(customerId)}&select=id,name,email,phone&limit=1`);
+    return rows && rows[0] ? sanitizeCustomer(rows[0]) : null;
+  }
+  const db = readLocalDb();
+  const found = (db.customers || []).find((c) => c.id === customerId);
+  return sanitizeCustomer(found);
+}
+
+async function findCustomerByPhone(phone) {
+  const cleanPhone = normalizePhone(phone);
+  if (cleanPhone.length < 10 || cleanPhone.length > 15) {
+    throw Object.assign(new Error('Please enter a valid 10-digit phone number.'), { statusCode: 400 });
+  }
+  if (useSupabase()) {
+    const rows = await sbFetch(`customers?phone=eq.${encodeURIComponent(cleanPhone)}&select=id,name,email,phone&limit=1`);
+    return rows && rows[0] ? sanitizeCustomer(rows[0]) : null;
+  }
+  const db = readLocalDb();
+  const found = (db.customers || []).find((c) => normalizePhone(c.phone) === cleanPhone);
+  return sanitizeCustomer(found);
+}
+
+async function createCustomerViaOtp({ name, email, phone }) {
+  const { cleanName, cleanEmail, cleanPhone } = validateCustomerFields({ name, email, phone });
+  const now = new Date().toISOString();
+  const newCustomer = {
+    id: `cust-${crypto.randomBytes(6).toString('hex')}`,
+    name: cleanName,
+    email: cleanEmail,
+    phone: cleanPhone,
+    password_hash: null,
+    created_at: now,
+    updated_at: now
+  };
+
+  if (useSupabase()) {
+    const existing = await sbFetch(`customers?phone=eq.${encodeURIComponent(cleanPhone)}&select=id&limit=1`);
+    if (existing && existing.length > 0) {
+      throw Object.assign(new Error('An account with this phone number already exists. Please sign in instead.'), { statusCode: 409 });
+    }
+    const rows = await sbFetch('customers', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(newCustomer)
+    });
+    return sanitizeCustomer(rows[0]);
+  }
+
+  const db = readLocalDb();
+  if ((db.customers || []).some((c) => normalizePhone(c.phone) === cleanPhone)) {
+    throw Object.assign(new Error('An account with this phone number already exists. Please sign in instead.'), { statusCode: 409 });
+  }
+  db.customers.push(newCustomer);
+  writeLocalDb(db);
+  return sanitizeCustomer(newCustomer);
+}
+
+
+async function loginOrCreateCustomer({ name, email, phone }) {
+  const { cleanName, cleanEmail, cleanPhone } = validateCustomerFields({ name, email, phone });
+  const now = new Date().toISOString();
+
+  if (useSupabase()) {
+    const existingRows = await sbFetch(`customers?phone=eq.${encodeURIComponent(cleanPhone)}&select=*&limit=1`);
+    if (existingRows && existingRows[0]) {
+      const existing = existingRows[0];
+      const patch = {
+        name: cleanName,
+        email: cleanEmail || existing.email || '',
+        updated_at: now
+      };
+      const updated = await sbFetch(`customers?id=eq.${encodeURIComponent(existing.id)}`, {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify(patch)
+      });
+      return { customer: sanitizeCustomer(updated[0] || { ...existing, ...patch }), created: false };
+    }
+    const newCustomer = {
+      id: `cust-${crypto.randomBytes(6).toString('hex')}`,
+      name: cleanName,
+      email: cleanEmail,
+      phone: cleanPhone,
+      password_hash: null,
+      created_at: now,
+      updated_at: now
+    };
+    const rows = await sbFetch('customers', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(newCustomer)
+    });
+    return { customer: sanitizeCustomer(rows[0]), created: true };
+  }
+
+  const db = readLocalDb();
+  const idx = (db.customers || []).findIndex((c) => normalizePhone(c.phone) === cleanPhone);
+  if (idx >= 0) {
+    db.customers[idx] = {
+      ...db.customers[idx],
+      name: cleanName,
+      email: cleanEmail || db.customers[idx].email || '',
+      updated_at: now
+    };
+    writeLocalDb(db);
+    return { customer: sanitizeCustomer(db.customers[idx]), created: false };
+  }
+  const newCustomer = {
+    id: `cust-${crypto.randomBytes(6).toString('hex')}`,
+    name: cleanName,
+    email: cleanEmail,
+    phone: cleanPhone,
+    password_hash: null,
+    created_at: now,
+    updated_at: now
+  };
+  db.customers.push(newCustomer);
+  writeLocalDb(db);
+  return { customer: sanitizeCustomer(newCustomer), created: true };
+}
+
+async function updateCustomerProfile({ customerId, name, email, phone }) {
+  const { cleanName, cleanEmail, cleanPhone } = validateCustomerFields({ name, email, phone });
+  const patch = {
+    name: cleanName,
+    email: cleanEmail,
+    phone: cleanPhone,
+    updated_at: new Date().toISOString()
+  };
+
+  if (useSupabase()) {
+    const conflict = await sbFetch(`customers?phone=eq.${encodeURIComponent(cleanPhone)}&id=neq.${encodeURIComponent(customerId)}&select=id&limit=1`);
+    if (conflict && conflict.length > 0) {
+      throw Object.assign(new Error('That phone number is already used by another account.'), { statusCode: 409 });
+    }
+    const rows = await sbFetch(`customers?id=eq.${encodeURIComponent(customerId)}`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(patch)
+    });
+    if (!rows || !rows[0]) {
+      throw Object.assign(new Error('Customer account not found.'), { statusCode: 404 });
+    }
+    return sanitizeCustomer(rows[0]);
+  }
+
+  const db = readLocalDb();
+  const idx = (db.customers || []).findIndex((c) => c.id === customerId);
+  if (idx === -1) {
+    throw Object.assign(new Error('Customer account not found.'), { statusCode: 404 });
+  }
+  if (db.customers.some((c, i) => i !== idx && normalizePhone(c.phone) === cleanPhone)) {
+    throw Object.assign(new Error('That phone number is already used by another account.'), { statusCode: 409 });
+  }
+  db.customers[idx] = { ...db.customers[idx], ...patch };
+  writeLocalDb(db);
+  return sanitizeCustomer(db.customers[idx]);
+}
+
+// --- Full State ---
 async function getFullState() {
   if (useSupabase()) {
-    const [settingsRows, menu, orders] = await Promise.all([
+    const [settingsRows, menuRows, orderRows] = await Promise.all([
       sbFetch('canteen_settings?id=eq.1&select=*'),
       sbFetch('menu_items?select=*&order=category.asc,name.asc'),
       sbFetch('orders?select=*&order=created_at.desc&limit=100')
     ]);
+    const settings = settingsRows[0] || {
+      id: 1,
+      canteen_name: 'RestoGo Canteen',
+      accepting_orders: true,
+      platform_fee: PLATFORM_FEE
+    };
+    settings.platform_fee = PLATFORM_FEE;
     return {
-      backend: 'supabase',
-      settings: (settingsRows && settingsRows[0]) || getInitialSettings(),
-      menu: menu || [],
-      orders: orders || []
+      settings,
+      menu: menuRows || [],
+      orders: orderRows || [],
+      storageMode: 'supabase'
     };
   }
+
   const db = readLocalDb();
+  db.settings.platform_fee = PLATFORM_FEE;
   return {
-    backend: 'local-file',
     settings: db.settings,
     menu: db.menu,
-    orders: [...db.orders].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+    orders: [...db.orders].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)),
+    storageMode: 'local-file'
   };
 }
 
-// --- Trusted Server-Side Order Creation ---
-async function createOrder({ customerName, diningMode, items, paymentMethod }) {
-  const cleanName = typeof customerName === 'string' ? customerName.trim().slice(0, 60) : '';
-  if (!cleanName) {
-    throw Object.assign(new Error('Please enter your name before placing the order.'), { statusCode: 400 });
+// --- Order Creation (Server-Verified Pricing + Idempotency Key) ---
+async function createOrder({ customerId, customerName, customerPhone, diningMode, items, paymentMethod, clientRequestId }) {
+  const cleanName = String(customerName || '').trim();
+  const cleanPhone = String(customerPhone || '').trim();
+  const cleanReqId = typeof clientRequestId === 'string' && clientRequestId.trim().length >= 8
+    ? clientRequestId.trim().slice(0, 80)
+    : null;
+
+  if (!cleanName || cleanName.length > 60) {
+    throw Object.assign(new Error('Please sign in or enter your name before placing the order.'), { statusCode: 400 });
   }
   if (!['dine_in', 'takeaway'].includes(diningMode)) {
     throw Object.assign(new Error('Choose either Dine-in or Takeaway.'), { statusCode: 400 });
   }
   if (!['upi_sim', 'card_sim', 'cash_at_takeaway'].includes(paymentMethod)) {
-    throw Object.assign(new Error('Choose a valid demo payment method.'), { statusCode: 400 });
+    throw Object.assign(new Error('Choose a valid payment method.'), { statusCode: 400 });
   }
   if (!Array.isArray(items) || items.length === 0) {
     throw Object.assign(new Error('Your cart is empty.'), { statusCode: 400 });
   }
 
+  // Idempotency check: if a retry arrives with the exact same clientRequestId, return the original order
+  if (cleanReqId) {
+    if (useSupabase()) {
+      const dupRows = await sbFetch(`orders?client_request_id=eq.${encodeURIComponent(cleanReqId)}&select=*&limit=1`);
+      if (dupRows && dupRows[0]) {
+        return { order: dupRows[0], deduplicated: true };
+      }
+    } else {
+      const db = readLocalDb();
+      const dup = db.orders.find((o) => o.client_request_id === cleanReqId);
+      if (dup) {
+        return { order: dup, deduplicated: true };
+      }
+    }
+  }
+
   const state = await getFullState();
   if (!state.settings.accepting_orders) {
     throw Object.assign(
-      new Error('The canteen is temporarily paused for new orders. Please try again in a few minutes.'),
+      new Error('New orders are currently paused by the canteen. Please check back shortly.'),
       { statusCode: 409 }
     );
   }
@@ -118,14 +364,12 @@ async function createOrder({ customerName, diningMode, items, paymentMethod }) {
         { statusCode: 409 }
       );
     }
-
     const unitPrice = Number(menuItem.price);
     const packagingCharge = Number(menuItem.packaging_charge || 0);
     subtotal += unitPrice * qty;
     if (diningMode === 'takeaway') {
       packagingTotal += packagingCharge * qty;
     }
-
     normalizedItems.push({
       itemId: menuItem.id,
       name: menuItem.name,
@@ -135,21 +379,21 @@ async function createOrder({ customerName, diningMode, items, paymentMethod }) {
     });
   }
 
-  const platformFee = Number(state.settings.platform_fee ?? PLATFORM_FEE);
+  const platformFee = PLATFORM_FEE;
   const total = subtotal + packagingTotal + platformFee;
 
-  // Generate sequential readable order number
-  const maxNum = state.orders.reduce((max, o) => {
-    const match = String(o.order_number || '').match(/(\d+)$/);
-    return match ? Math.max(max, parseInt(match[1], 10)) : max;
-  }, 100);
-  const nextNum = maxNum + 1;
+  const existingNumbers = state.orders
+    .map((o) => Number(String(o.order_number || '').replace(/\D/g, '')))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  const nextNum = (existingNumbers.length ? Math.max(...existingNumbers) : 100) + 1;
   const now = new Date().toISOString();
 
   const newOrder = {
     id: `ord-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     order_number: `RG-${nextNum}`,
+    customer_id: customerId || null,
     customer_name: cleanName,
+    customer_phone: cleanPhone,
     dining_mode: diningMode,
     items: normalizedItems,
     subtotal,
@@ -159,6 +403,8 @@ async function createOrder({ customerName, diningMode, items, paymentMethod }) {
     payment_method: paymentMethod,
     payment_status: paymentMethod === 'cash_at_takeaway' ? 'unpaid_cash' : 'paid_simulated',
     status: 'new',
+    client_request_id: cleanReqId,
+    cancelled_at: null,
     cancellation_seen_by_owner: false,
     created_at: now,
     updated_at: now
@@ -170,16 +416,16 @@ async function createOrder({ customerName, diningMode, items, paymentMethod }) {
       headers: { Prefer: 'return=representation' },
       body: JSON.stringify(newOrder)
     });
-    return rows[0];
+    return { order: rows[0], deduplicated: false };
   }
 
   const db = readLocalDb();
   db.orders.unshift(newOrder);
   writeLocalDb(db);
-  return newOrder;
+  return { order: newOrder, deduplicated: false };
 }
 
-// --- Order Updates (Customer Cancel OR Owner Actions) ---
+// --- Order Updates (Customer Cancel/Edit OR Owner Actions) ---
 async function updateOrder({ orderId, action, items, isOwner }) {
   if (!orderId || !action) {
     throw Object.assign(new Error('orderId and action are required.'), { statusCode: 400 });
@@ -191,7 +437,8 @@ async function updateOrder({ orderId, action, items, isOwner }) {
     throw Object.assign(new Error('Order not found.'), { statusCode: 404 });
   }
 
-  const patch = { updated_at: new Date().toISOString() };
+  const nowIso = new Date().toISOString();
+  const patch = { updated_at: nowIso };
 
   if (action === 'cancel') {
     if (order.status !== 'new') {
@@ -201,6 +448,7 @@ async function updateOrder({ orderId, action, items, isOwner }) {
       );
     }
     patch.status = 'cancelled';
+    patch.cancelled_at = nowIso;
     patch.cancellation_seen_by_owner = false;
   } else if (action === 'edit_items') {
     if (order.status !== 'new') {
@@ -245,7 +493,7 @@ async function updateOrder({ orderId, action, items, isOwner }) {
         packagingCharge
       });
     }
-    const platformFee = 1;
+    const platformFee = PLATFORM_FEE;
     patch.items = normalizedItems;
     patch.subtotal = subtotal;
     patch.packaging_total = packagingTotal;
@@ -262,12 +510,6 @@ async function updateOrder({ orderId, action, items, isOwner }) {
         }
         patch.status = 'confirmed';
         break;
-      case 'decline':
-        if (order.status !== 'new') {
-          throw Object.assign(new Error('Only new orders can be declined.'), { statusCode: 409 });
-        }
-        patch.status = 'declined';
-        break;
       case 'mark_ready':
         if (!['confirmed', 'preparing'].includes(order.status)) {
           throw Object.assign(new Error('Only accepted orders can be marked ready.'), { statusCode: 409 });
@@ -279,7 +521,7 @@ async function updateOrder({ orderId, action, items, isOwner }) {
           throw Object.assign(new Error('This order is not a Cash at takeaway order.'), { statusCode: 400 });
         }
         if (['declined', 'cancelled'].includes(order.status)) {
-          throw Object.assign(new Error('Cannot mark cash received on a declined or cancelled order.'), { statusCode: 409 });
+          throw Object.assign(new Error('Cannot mark cash received on a cancelled order.'), { statusCode: 409 });
         }
         if (order.payment_status === 'cash_received') {
           throw Object.assign(new Error('Cash has already been marked as received for this order.'), { statusCode: 409 });
@@ -310,30 +552,29 @@ async function updateOrder({ orderId, action, items, isOwner }) {
   return db.orders[idx];
 }
 
-// --- Menu Management (Owner Only) ---
-async function addMenuItem(input) {
-  const name = String(input.name || '').trim().slice(0, 80);
-  const category = String(input.category || 'Quick Snacks').trim().slice(0, 40);
-  const description = String(input.description || '').trim().slice(0, 220);
-  const price = Number(input.price);
-  const packagingCharge = Number(input.packaging_charge ?? 0);
-  const prepMinutes = Number(input.prep_minutes ?? 8);
+// --- Owner Menu Management ---
+async function addMenuItem(payload) {
+  const name = String(payload.name || '').trim();
+  const category = String(payload.category || 'Quick Snacks').trim();
+  const description = String(payload.description || '').trim();
+  const price = Number(payload.price);
+  const packagingCharge = Number(payload.packaging_charge ?? 5);
+  const prepMinutes = Number(payload.prep_minutes || 8);
+  const imageUrl = String(payload.image_url || '/images/samosa-plate.jpg').trim();
 
-  if (!name) throw Object.assign(new Error('Item name is required.'), { statusCode: 400 });
-  if (!Number.isFinite(price) || price <= 0) throw Object.assign(new Error('Price must be greater than 0.'), { statusCode: 400 });
-  if (!Number.isFinite(packagingCharge) || packagingCharge < 0) {
-    throw Object.assign(new Error('Packaging charge cannot be negative.'), { statusCode: 400 });
+  if (!name || !Number.isFinite(price) || price <= 0 || !Number.isFinite(packagingCharge) || packagingCharge < 0) {
+    throw Object.assign(new Error('Provide a valid item name, price, and packaging charge.'), { statusCode: 400 });
   }
 
   const newItem = {
     id: `item-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     name,
     category,
-    description: description || 'Freshly prepared at RestoGo Canteen.',
+    description: description || 'Freshly prepared at the canteen counter.',
     price: Math.round(price),
     packaging_charge: Math.round(packagingCharge),
-    is_available: input.is_available !== false,
-    image_url: input.image_url || '/images/samosa-plate.jpg',
+    is_available: payload.is_available !== false,
+    image_url: imageUrl,
     prep_minutes: Math.max(1, Math.round(prepMinutes)),
     updated_at: new Date().toISOString()
   };
@@ -353,29 +594,30 @@ async function addMenuItem(input) {
   return newItem;
 }
 
-async function updateMenuItem(input) {
-  const id = String(input.id || '').trim();
+async function updateMenuItem(payload) {
+  const id = String(payload.id || '').trim();
   if (!id) throw Object.assign(new Error('Menu item id is required.'), { statusCode: 400 });
 
   const patch = { updated_at: new Date().toISOString() };
-  if (input.name !== undefined) {
-    const n = String(input.name).trim().slice(0, 80);
-    if (!n) throw Object.assign(new Error('Item name cannot be empty.'), { statusCode: 400 });
-    patch.name = n;
+  if (payload.name !== undefined) {
+    const name = String(payload.name).trim();
+    if (!name) throw Object.assign(new Error('Item name cannot be empty.'), { statusCode: 400 });
+    patch.name = name;
   }
-  if (input.category !== undefined) patch.category = String(input.category).trim().slice(0, 40);
-  if (input.description !== undefined) patch.description = String(input.description).trim().slice(0, 220);
-  if (input.price !== undefined) {
-    const p = Number(input.price);
-    if (!Number.isFinite(p) || p <= 0) throw Object.assign(new Error('Price must be greater than 0.'), { statusCode: 400 });
+  if (payload.category !== undefined) patch.category = String(payload.category).trim();
+  if (payload.description !== undefined) patch.description = String(payload.description).trim();
+  if (payload.price !== undefined) {
+    const p = Number(payload.price);
+    if (!Number.isFinite(p) || p <= 0) throw Object.assign(new Error('Price must be greater than ₹0.'), { statusCode: 400 });
     patch.price = Math.round(p);
   }
-  if (input.packaging_charge !== undefined) {
-    const pkg = Number(input.packaging_charge);
+  if (payload.packaging_charge !== undefined) {
+    const pkg = Number(payload.packaging_charge);
     if (!Number.isFinite(pkg) || pkg < 0) throw Object.assign(new Error('Packaging charge cannot be negative.'), { statusCode: 400 });
     patch.packaging_charge = Math.round(pkg);
   }
-  if (input.is_available !== undefined) patch.is_available = Boolean(input.is_available);
+  if (payload.is_available !== undefined) patch.is_available = Boolean(payload.is_available);
+  if (payload.prep_minutes !== undefined) patch.prep_minutes = Math.max(1, Math.round(Number(payload.prep_minutes) || 8));
 
   if (useSupabase()) {
     const rows = await sbFetch(`menu_items?id=eq.${encodeURIComponent(id)}`, {
@@ -383,7 +625,6 @@ async function updateMenuItem(input) {
       headers: { Prefer: 'return=representation' },
       body: JSON.stringify(patch)
     });
-    if (!rows || !rows.length) throw Object.assign(new Error('Menu item not found.'), { statusCode: 404 });
     return rows[0];
   }
 
@@ -395,10 +636,11 @@ async function updateMenuItem(input) {
   return db.menu[idx];
 }
 
-// --- Settings Update (Owner Only) ---
+// --- Canteen Settings (Pause / Resume) ---
 async function updateSettings({ accepting_orders }) {
   const patch = {
     accepting_orders: Boolean(accepting_orders),
+    platform_fee: PLATFORM_FEE,
     updated_at: new Date().toISOString()
   };
 
@@ -417,36 +659,43 @@ async function updateSettings({ accepting_orders }) {
   return db.settings;
 }
 
-// --- Reset Demo Data (Owner Only) ---
+// --- Reset Starter Data (Owner-Only) ---
 async function resetDemoData() {
-  const settings = getInitialSettings();
-  const menu = getInitialMenu();
-  const orders = getInitialOrders();
+  const seed = createSeedData();
 
   if (useSupabase()) {
-    // Clear existing orders & menu, then re-seed cleanly
     await sbFetch('orders?id=neq.__none__', { method: 'DELETE' });
     await sbFetch('menu_items?id=neq.__none__', { method: 'DELETE' });
     await sbFetch('canteen_settings?id=eq.1', {
       method: 'PATCH',
       body: JSON.stringify({
-        canteen_name: settings.canteen_name,
-        accepting_orders: settings.accepting_orders,
-        platform_fee: settings.platform_fee,
-        updated_at: settings.updated_at
+        canteen_name: seed.settings.canteen_name,
+        accepting_orders: true,
+        platform_fee: PLATFORM_FEE,
+        updated_at: new Date().toISOString()
       })
     });
-    await sbFetch('menu_items', { method: 'POST', body: JSON.stringify(menu) });
-    await sbFetch('orders', { method: 'POST', body: JSON.stringify(orders) });
+    await sbFetch('menu_items', { method: 'POST', body: JSON.stringify(seed.menu) });
+    await sbFetch('orders', { method: 'POST', body: JSON.stringify(seed.orders) });
     return getFullState();
   }
 
-  writeLocalDb({ settings, menu, orders });
+  const existing = readLocalDb();
+  seed.customers = existing.customers || [];
+  writeLocalDb(seed);
   return getFullState();
 }
 
 module.exports = {
+  PLATFORM_FEE,
   getFullState,
+  getCustomerById,
+  normalizePhone,
+  validateCustomerFields,
+  findCustomerByPhone,
+  createCustomerViaOtp,
+  loginOrCreateCustomer,
+  updateCustomerProfile,
   createOrder,
   updateOrder,
   addMenuItem,
