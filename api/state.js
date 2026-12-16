@@ -1,6 +1,6 @@
 const { sendJson } = require('./_lib/http');
 const { getFullState, getCustomerById } = require('./_lib/store');
-const { isOwnerAuthenticated, getAuthenticatedCustomerId } = require('./_lib/auth');
+const { isOwnerAuthenticated, getAuthenticatedCustomerId, isSmsProviderConfigured } = require('./_lib/auth');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -29,7 +29,8 @@ module.exports = async function handler(req, res) {
       ...state,
       orders: safeOrders,
       ownerAuthenticated,
-      customer
+      customer,
+      otpConfigured: isSmsProviderConfigured()
     });
   } catch (err) {
     return sendJson(res, err.statusCode || 500, { error: err.message || 'Could not load canteen data.' });

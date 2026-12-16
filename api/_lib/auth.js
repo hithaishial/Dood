@@ -1,6 +1,6 @@
 // Server-side session & phone-OTP authentication helpers using Node built-in crypto.
 // Owner & Customer sessions and OTP challenges use HMAC-SHA256 signed HttpOnly cookies.
-// OTP codes are never stored in plain text — only salted HMAC-SHA256 hashes are stored.
+// OTP codes are never stored in plain text or returned to the client — only salted HMAC-SHA256 hashes are stored.
 
 const crypto = require('crypto');
 
@@ -216,7 +216,7 @@ async function sendSmsOtp({ phone, otp }) {
     const body = new URLSearchParams({
       To: toE164,
       From: process.env.TWILIO_FROM_NUMBER,
-      Body: `Your RestoGo verification code is ${otp}. Valid for 5 minutes.`
+      Body: `Your Dood verification code is ${otp}. Valid for 5 minutes.`
     });
     const resp = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`, {
       method: 'POST',
@@ -233,7 +233,7 @@ async function sendSmsOtp({ phone, otp }) {
     return { delivered: true, channel: 'twilio_sms' };
   }
 
-  // Option 2: MSG91 OTP API (popular in India)
+  // Option 2: MSG91 OTP API
   if (process.env.MSG91_AUTH_KEY && process.env.MSG91_TEMPLATE_ID) {
     const mobile = toE164.replace(/^\+/, '');
     const resp = await fetch('https://control.msg91.com/api/v5/otp', {
@@ -254,8 +254,10 @@ async function sendSmsOtp({ phone, otp }) {
     return { delivered: true, channel: 'msg91_sms' };
   }
 
-  // Fallback when no SMS provider env vars are configured yet
-  return { delivered: false, channel: 'prototype_preview' };
+  throw Object.assign(
+    new Error('SMS OTP provider is not configured on the server. Set Twilio or MSG91 credentials in environment variables.'),
+    { statusCode: 503 }
+  );
 }
 
 module.exports = {

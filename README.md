@@ -1,4 +1,4 @@
-# Dood — College Canteen Web App Prototype
+# RestoGo — College Canteen Web App Prototype
 
 A mobile-first college canteen ordering prototype with two interfaces:
 

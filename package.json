@@ -1,8 +1,8 @@
 {
-  "name": "restogo-college-canteen",
+  "name": "dood",
   "version": "1.0.0",
   "private": true,
-  "description": "Mobile-first college canteen web app prototype with Customer View and Owner Dashboard.",
+  "description": "Dood — Food, minus the queue. Mobile-first ordering and kitchen dashboard.",
   "engines": {
     "node": ">=18.0.0"
   },
