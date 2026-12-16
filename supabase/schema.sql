@@ -5,6 +5,7 @@ create table if not exists public.canteen_settings (
   id integer primary key check (id = 1),
   canteen_name text not null default 'Dood',
   accepting_orders boolean not null default true,
+  canteen_status text not null default 'open',
   platform_fee integer not null default 2 check (platform_fee >= 0),
   updated_at timestamptz not null default now()
 );
@@ -12,7 +13,7 @@ create table if not exists public.canteen_settings (
 create table if not exists public.customers (
   id text primary key,
   name text not null,
-  email text not null,
+  email text not null default '',
   phone text not null unique,
   password_hash text,
   created_at timestamptz not null default now(),
@@ -56,6 +57,7 @@ create table if not exists public.orders (
 
 -- Safe idempotent migration for existing Dood Supabase tables
 alter table public.canteen_settings alter column platform_fee set default 2;
+alter table public.canteen_settings add column if not exists canteen_status text not null default 'open';
 alter table public.menu_items alter column packaging_charge set default 5;
 alter table public.orders alter column platform_fee set default 2;
 alter table public.orders add column if not exists customer_id text references public.customers(id) on delete set null;
@@ -101,3 +103,6 @@ create policy "No direct anon access to customers"
   on public.customers for all
   using (false)
   with check (false);
+
+-- Refresh PostgREST schema cache
+notify pgrst, 'reload schema';
