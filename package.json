@@ -1,13 +1,26 @@
 {
   "name": "dood",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Dood — Food, minus the queue. Mobile-first ordering and kitchen dashboard.",
+  "description": "Dood — Food, minus the queue. Next.js App Router ordering, owner, and admin app.",
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=18.17.0"
   },
   "scripts": {
-    "dev": "node server.js",
-    "start": "node server.js"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "lucide-react": "^0.460.0",
+    "next": "14.2.25",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.16"
   }
 }

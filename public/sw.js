@@ -1,5 +1,5 @@
-// Dood Service Worker — enables standalone PWA install while keeping live /api/* network-only.
-const CACHE_NAME = 'dood-shell-v3';
+// Dood Service Worker — enables standalone PWA install while keeping live /api/* and Next.js bundles network-first/clean.
+const CACHE_NAME = 'dood-shell-v4';
 const SHELL_ASSETS = [
   '/',
   '/manifest.webmanifest',
@@ -28,8 +28,12 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  // Never cache API calls so orders, menu availability, and statuses stay live
-  if (url.pathname.startsWith('/api/') || event.request.method !== 'GET') {
+  // Never cache API calls or Next.js build assets so orders, statuses, and deploys stay fresh
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/_next/') ||
+    event.request.method !== 'GET'
+  ) {
     return;
   }
   event.respondWith(
