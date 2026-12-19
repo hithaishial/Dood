@@ -50,7 +50,7 @@ export default function CustomerAuthScreen() {
         phone: cleanPhone,
         ...(isSignup ? { name: name.trim(), email: email.trim() } : {})
       };
-      const res = await apiRequest('/api/customer-auth', {
+      const res = await apiRequest('/api/customer/auth', {
         method: 'POST',
         body: JSON.stringify(payload)
       });
@@ -79,7 +79,7 @@ export default function CustomerAuthScreen() {
     }
     setBusy(true);
     try {
-      const res = await apiRequest('/api/customer-auth', {
+      const res = await apiRequest('/api/customer/auth', {
         method: 'POST',
         body: JSON.stringify({ action: 'verify_otp', phone: cleanPhone, otp: cleanOtp })
       });

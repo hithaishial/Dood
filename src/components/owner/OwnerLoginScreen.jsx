@@ -18,7 +18,7 @@ export default function OwnerLoginScreen() {
     setError('');
     setBusy(true);
     try {
-      await apiRequest('/api/owner-auth', {
+      await apiRequest('/api/owner/auth', {
         method: 'POST',
         body: JSON.stringify({ passcode })
       });

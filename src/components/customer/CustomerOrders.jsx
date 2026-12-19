@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle2, Clock, PackageCheck, XCircle } from 'lucide-react';
+import { BellRing, CheckCircle2, Clock, PackageCheck, XCircle } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { formatClockTime, formatRupees, paymentMethodLabel, timeAgo } from '@/lib/client/format';
 
@@ -54,8 +54,11 @@ export default function CustomerOrders() {
       {trackedOrders.map((o) => {
         const isNew = o.status === 'new';
         const isAccepted = o.status === 'confirmed' || o.status === 'preparing';
-        const isReady = o.status === 'ready';
+        const isUnpaidCash = o.payment_method === 'cash_at_takeaway' && o.payment_status === 'unpaid_cash';
+        const isCompleted = o.status === 'ready' && !isUnpaidCash;
+        const isReadyToCollect = o.status === 'ready' && isUnpaidCash;
         const isCancelled = o.status === 'cancelled' || o.status === 'declined';
+        const stageIdx = isCompleted || isReadyToCollect ? 2 : isAccepted ? 1 : 0;
 
         return (
           <article key={o.id} className="rounded-2xl bg-[#15151a] border border-zinc-800 p-4 space-y-3 shadow-lg">
@@ -76,9 +79,14 @@ export default function CustomerOrders() {
                       Accepted
                     </span>
                   )}
-                  {isReady && (
+                  {isReadyToCollect && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                      <PackageCheck className="w-3 h-3" /> Ready to collect
+                    </span>
+                  )}
+                  {isCompleted && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                      <PackageCheck className="w-3 h-3" /> Ready
+                      <CheckCircle2 className="w-3 h-3" /> Order completed
                     </span>
                   )}
                   {isCancelled && (
@@ -93,6 +101,41 @@ export default function CustomerOrders() {
               </div>
               <span className="text-base font-black text-white shrink-0">{formatRupees(o.total)}</span>
             </div>
+
+            {!isCancelled && (
+              isCompleted ? (
+                <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center gap-2 text-emerald-200 text-xs sm:text-sm font-extrabold">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+                  <span>Order completed</span>
+                </div>
+              ) : (
+                <div className="p-3 rounded-xl bg-black/50 border border-zinc-800/90">
+                  <div className="grid grid-cols-2 gap-3">
+                    {[
+                      { idx: 1, label: 'Order accepted', Icon: CheckCircle2 },
+                      { idx: 2, label: 'Ready to collect', Icon: BellRing }
+                    ].map(({ idx, label, Icon }) => {
+                      const done = stageIdx >= idx;
+                      const active = stageIdx === idx;
+                      return (
+                        <div key={idx} className="flex flex-col items-center text-center">
+                          <div
+                            className={`w-8 h-8 rounded-full flex items-center justify-center mb-1 border ${
+                              done ? 'bg-red-600 border-red-500 text-white' : 'bg-zinc-900 border-zinc-700 text-zinc-500'
+                            } ${active ? 'ring-4 ring-red-600/25' : ''}`}
+                          >
+                            <Icon className="w-4 h-4" />
+                          </div>
+                          <span className={`text-[11px] font-bold leading-tight ${done ? 'text-white' : 'text-zinc-400'}`}>
+                            {label}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )
+            )}
 
             <div className="bg-black/50 rounded-xl border border-zinc-800/80 p-3 space-y-1 text-xs sm:text-sm">
               {(o.items || []).map((it, idx) => (

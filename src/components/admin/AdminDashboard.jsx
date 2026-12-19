@@ -1,19 +1,102 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { Info, Search } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Info, LogOut, Search, ShieldCheck } from 'lucide-react';
 import DoodLogo from '@/components/DoodLogo';
-import { useApp } from '@/context/AppContext';
+import { apiRequest } from '@/lib/client/api';
 import { PLATFORM_FEE } from '@/lib/client/constants';
 import { formatDateTimeShort, formatRupees, getCanteenStatus } from '@/lib/client/format';
 
 export default function AdminDashboard() {
-  const { settings, menu, orders, customer } = useApp();
+  const [adminAuthenticated, setAdminAuthenticated] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [passcode, setPasscode] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+
+  const [settings, setSettings] = useState({ canteen_name: 'Dood', accepting_orders: true, canteen_status: 'open', platform_fee: PLATFORM_FEE });
+  const [menu, setMenu] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [dbCustomers, setDbCustomers] = useState([]);
+  const [customer] = useState(null);
+
   const [tab, setTab] = useState('orders'); // 'orders' | 'customers' | 'owners'
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [dateFilter, setDateFilter] = useState('all');
   const [customDate, setCustomDate] = useState('');
+
+  const loadOverview = useCallback(async () => {
+    try {
+      const data = await apiRequest('/api/admin/overview', { method: 'GET' });
+      setSettings(data.settings || { canteen_name: 'Dood', accepting_orders: true, canteen_status: 'open', platform_fee: PLATFORM_FEE });
+      setMenu(data.menu || []);
+      setOrders(data.orders || []);
+      setDbCustomers(data.customers || []);
+      setAdminAuthenticated(true);
+    } catch (err) {
+      if (err.status === 401) {
+        setAdminAuthenticated(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await apiRequest('/api/admin/auth', { method: 'GET' });
+        if (!active) return;
+        const ok = Boolean(res && res.adminAuthenticated);
+        setAdminAuthenticated(ok);
+        if (ok) await loadOverview();
+      } catch {
+        if (active) setAdminAuthenticated(false);
+      } finally {
+        if (active) setAuthChecked(true);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [loadOverview]);
+
+  useEffect(() => {
+    if (!adminAuthenticated) return;
+    const id = setInterval(() => {
+      loadOverview();
+    }, 5000);
+    return () => clearInterval(id);
+  }, [adminAuthenticated, loadOverview]);
+
+  const handleAdminLogin = async (e) => {
+    e.preventDefault();
+    if (!passcode.trim()) return;
+    setAuthBusy(true);
+    setAuthError('');
+    try {
+      await apiRequest('/api/admin/auth', {
+        method: 'POST',
+        body: JSON.stringify({ passcode: passcode.trim() })
+      });
+      setPasscode('');
+      setAdminAuthenticated(true);
+      await loadOverview();
+    } catch (err) {
+      setAuthError(err.message || 'Incorrect admin passcode.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleAdminSignOut = async () => {
+    try {
+      await apiRequest('/api/admin/auth', { method: 'DELETE' });
+    } catch {}
+    setAdminAuthenticated(false);
+    setOrders([]);
+    setDbCustomers([]);
+  };
 
   const { allOrders, allCustomers, allOwners } = useMemo(() => {
     const canteenName = (settings && settings.canteen_name) || 'Dood Campus Canteen';
@@ -132,6 +215,16 @@ export default function AdminDashboard() {
     );
 
     const custMap = new Map();
+    for (const c of dbCustomers) {
+      custMap.set(c.phone || c.name, {
+        name: c.name,
+        phone: c.phone || '—',
+        email: c.email || '—',
+        orders: 0,
+        spend: 0,
+        source: 'current'
+      });
+    }
     if (customer) {
       custMap.set(customer.phone || customer.name, {
         name: customer.name,
@@ -178,7 +271,7 @@ export default function AdminDashboard() {
     ];
 
     return { allOrders: combinedOrders, allCustomers: combinedCustomers, allOwners: combinedOwners };
-  }, [settings, menu, orders, customer]);
+  }, [settings, menu, orders, dbCustomers, customer]);
 
   const q = search.trim().toLowerCase();
   const todayStr = new Date().toISOString().slice(0, 10);
@@ -233,6 +326,64 @@ export default function AdminDashboard() {
   const statusLabel = (st) =>
     st === 'confirmed' || st === 'preparing' ? 'Accepted' : st.charAt(0).toUpperCase() + st.slice(1);
 
+  if (!authChecked) {
+    return (
+      <div className="flex-1 flex items-center justify-center bg-slate-50 text-slate-600 text-sm p-6">
+        Checking admin session...
+      </div>
+    );
+  }
+
+  if (!adminAuthenticated) {
+    return (
+      <div className="flex-1 bg-slate-50 flex items-center justify-center p-4">
+        <form
+          onSubmit={handleAdminLogin}
+          className="w-full max-w-sm bg-white border border-slate-200 rounded-2xl shadow-sm p-6 space-y-4"
+        >
+          <div className="flex items-center gap-3">
+            <DoodLogo className="w-10 h-10" />
+            <div>
+              <h1 className="text-lg font-extrabold text-slate-900 leading-tight">Dood Admin</h1>
+              <p className="text-xs text-slate-500">Sign in to access /api/admin/overview</p>
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="admin-passcode" className="text-xs font-bold text-slate-700">
+              Admin Passcode
+            </label>
+            <input
+              id="admin-passcode"
+              type="password"
+              value={passcode}
+              onChange={(e) => setPasscode(e.target.value)}
+              placeholder="Enter admin passcode"
+              className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400"
+              autoFocus
+            />
+          </div>
+          {authError && (
+            <p className="text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+              {authError}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={authBusy}
+            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm transition disabled:opacity-60"
+          >
+            <ShieldCheck className="w-4 h-4" />
+            {authBusy ? 'Signing in...' : 'Sign in as Admin'}
+          </button>
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            Uses <code className="bg-slate-100 px-1 rounded">ADMIN_PASSCODE</code> on the server (falls back to{' '}
+            <code className="bg-slate-100 px-1 rounded">OWNER_PASSCODE</code> if unset).
+          </p>
+        </form>
+      </div>
+    );
+  }
+
   return (
     <div className="flex-1 bg-slate-50 text-slate-900 pb-16">
       <header className="sticky top-0 z-30 bg-white border-b border-slate-200">
@@ -252,7 +403,8 @@ export default function AdminDashboard() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200" role="tablist">
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200" role="tablist">
             {[
               { id: 'orders', label: `Orders (${allOrders.length})` },
               { id: 'customers', label: `Customers (${allCustomers.length})` },
@@ -269,6 +421,16 @@ export default function AdminDashboard() {
                 {t.label}
               </button>
             ))}
+          </div>
+            <button
+              type="button"
+              onClick={handleAdminSignOut}
+              title="Sign out"
+              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Sign out
+            </button>
           </div>
         </div>
       </header>

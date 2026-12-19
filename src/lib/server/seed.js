@@ -181,7 +181,7 @@ export function createSeedData() {
       packaging_total: 10,
       platform_fee: 2,
       total: 192,
-      payment_method: 'card_sim',
+      payment_method: 'upi_sim',
       payment_status: 'paid_simulated',
       status: 'confirmed',
       client_request_id: null,

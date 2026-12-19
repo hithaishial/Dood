@@ -236,7 +236,7 @@ export function AppProvider({ children }) {
     setOrderError('');
     setSubmitting(true);
     try {
-      const res = await apiRequest('/api/orders', {
+      const res = await apiRequest('/api/customer/orders', {
         method: 'POST',
         body: JSON.stringify({
           diningMode,
@@ -268,7 +268,7 @@ export function AppProvider({ children }) {
     if (submitting) return false;
     setSubmitting(true);
     try {
-      await apiRequest('/api/orders', {
+      await apiRequest(action === 'cancel' || action === 'edit_items' ? '/api/customer/orders' : '/api/owner/orders', {
         method: 'PATCH',
         body: JSON.stringify({ orderId, action, ...(items ? { items } : {}) })
       });
@@ -296,7 +296,7 @@ export function AppProvider({ children }) {
     if (submitting) return;
     setSubmitting(true);
     try {
-      const res = await apiRequest('/api/settings', {
+      const res = await apiRequest('/api/owner/settings', {
         method: 'PATCH',
         body: JSON.stringify({ accepting_orders: nextStatus === 'open', canteen_status: nextStatus })
       });
@@ -317,7 +317,7 @@ export function AppProvider({ children }) {
     if (submitting) return;
     setSubmitting(true);
     try {
-      await apiRequest('/api/menu', {
+      await apiRequest('/api/owner/menu', {
         method: 'PATCH',
         body: JSON.stringify({ id: itemId, is_available: isAvailable })
       });
@@ -335,7 +335,7 @@ export function AppProvider({ children }) {
     if (submitting) return false;
     setSubmitting(true);
     try {
-      await apiRequest('/api/menu', {
+      await apiRequest('/api/owner/menu', {
         method: isEdit ? 'PATCH' : 'POST',
         body: JSON.stringify(payload)
       });
@@ -355,7 +355,7 @@ export function AppProvider({ children }) {
     if (submitting) return;
     setSubmitting(true);
     try {
-      await apiRequest('/api/reset-demo', { method: 'POST' });
+      await apiRequest('/api/owner/reset-demo', { method: 'POST' });
       await loadState(true);
       showToast('Starter menu and orders restored.', 'success');
     } catch (err) {
@@ -368,7 +368,7 @@ export function AppProvider({ children }) {
 
   const ownerSignOut = useCallback(async () => {
     try {
-      await apiRequest('/api/owner-auth', { method: 'DELETE' });
+      await apiRequest('/api/owner/auth', { method: 'DELETE' });
     } catch {}
     setOwnerAuthenticated(false);
     showToast('Signed out of Owner Dashboard.', 'info');
@@ -376,7 +376,7 @@ export function AppProvider({ children }) {
 
   const customerSignOut = useCallback(async () => {
     try {
-      await apiRequest('/api/customer-auth', { method: 'DELETE' });
+      await apiRequest('/api/customer/auth', { method: 'DELETE' });
     } catch {}
     setCustomer(null);
     setCart({});

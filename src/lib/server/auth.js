@@ -4,9 +4,11 @@
 import crypto from 'crypto';
 
 const OWNER_COOKIE_NAME = 'restogo_owner_session';
+const ADMIN_COOKIE_NAME = 'restogo_admin_session';
 const CUSTOMER_COOKIE_NAME = 'restogo_customer_session';
 const OTP_CHALLENGE_COOKIE_NAME = 'restogo_otp_challenge';
 const OWNER_SESSION_MAX_AGE_SEC = 60 * 60 * 12; // 12 hours
+const ADMIN_SESSION_MAX_AGE_SEC = 60 * 60 * 12; // 12 hours
 const CUSTOMER_SESSION_MAX_AGE_SEC = 60 * 60 * 24 * 14; // 14 days
 const OTP_EXPIRY_MS = 5 * 60 * 1000; // 5 minutes
 export const OTP_RESEND_COOLDOWN_MS = 30 * 1000; // 30 seconds
@@ -110,6 +112,57 @@ export function buildSessionCookie(token) {
 export function buildClearCookie() {
   const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
   return `${OWNER_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`;
+}
+
+
+function getAdminPasscode() {
+  if (process.env.ADMIN_PASSCODE && process.env.ADMIN_PASSCODE.trim().length > 0) {
+    return process.env.ADMIN_PASSCODE.trim();
+  }
+  if (process.env.OWNER_PASSCODE && process.env.OWNER_PASSCODE.trim().length > 0) {
+    return process.env.OWNER_PASSCODE.trim();
+  }
+  if (process.env.NODE_ENV !== 'production') {
+    return 'admin1234';
+  }
+  throw new Error('ADMIN_PASSCODE environment variable must be configured in production.');
+}
+
+// --- Admin Session ---
+export function createAdminSessionToken() {
+  return createSignedToken({
+    role: 'admin',
+    exp: Date.now() + ADMIN_SESSION_MAX_AGE_SEC * 1000
+  });
+}
+
+export function isAdminAuthenticated(request) {
+  try {
+    const cookies = parseCookies(request);
+    const payload = verifySignedToken(cookies[ADMIN_COOKIE_NAME]);
+    return Boolean(payload && payload.role === 'admin');
+  } catch {
+    return false;
+  }
+}
+
+export function verifyAdminPasscode(input) {
+  if (typeof input !== 'string') return false;
+  const expected = getAdminPasscode();
+  const a = Buffer.from(input.trim());
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+export function buildAdminSessionCookie(token) {
+  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+  return `${ADMIN_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${ADMIN_SESSION_MAX_AGE_SEC}${secure}`;
+}
+
+export function buildClearAdminCookie() {
+  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+  return `${ADMIN_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`;
 }
 
 // --- Customer Session ---

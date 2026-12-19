@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, Banknote, CheckCircle, CreditCard, Minus, Plus, ShoppingBag, Smartphone } from 'lucide-react';
+import { ArrowLeft, Banknote, CheckCircle, Minus, Plus, ShoppingBag, Smartphone } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { formatPackagingBreakdown, formatRupees, getCanteenStatus } from '@/lib/client/format';
 
@@ -136,7 +136,6 @@ export default function CustomerCart({ onBackToMenu, onOrderPlaced }) {
           <div className="space-y-2">
             {[
               { id: 'upi_sim', title: 'UPI', desc: 'Instant payment at checkout', Icon: Smartphone },
-              { id: 'card_sim', title: 'Credit / Debit Card', desc: 'Pay online at checkout', Icon: CreditCard },
               {
                 id: 'cash_at_takeaway',
                 title: 'Cash at takeaway (CAT)',

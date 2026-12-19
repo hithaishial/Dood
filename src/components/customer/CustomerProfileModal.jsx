@@ -21,7 +21,7 @@ export default function CustomerProfileModal({ onClose }) {
     setError('');
     setBusy(true);
     try {
-      const res = await apiRequest('/api/customer-auth', {
+      const res = await apiRequest('/api/customer/auth', {
         method: 'PATCH',
         body: JSON.stringify({ name: name.trim(), email: email.trim(), phone: phone.trim() })
       });

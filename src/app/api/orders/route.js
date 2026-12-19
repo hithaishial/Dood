@@ -35,7 +35,8 @@ export async function PATCH(request) {
       orderId: body.orderId,
       action: body.action,
       items: body.items,
-      isOwner: isOwnerAuthenticated(request)
+      isOwner: isOwnerAuthenticated(request),
+      customerId: getAuthenticatedCustomerId(request)
     });
     return jsonResponse({ order });
   } catch (err) {

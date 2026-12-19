@@ -100,6 +100,27 @@ export function validateCustomerFields({ name, email, phone }) {
   return { cleanName, cleanEmail, cleanPhone };
 }
 
+export async function getAllCustomers() {
+  if (useSupabase()) {
+    const rows = await sbFetch('customers?select=id,name,email,phone,created_at&order=created_at.desc&limit=500');
+    return (rows || []).map((c) => ({
+      id: c.id,
+      name: c.name,
+      email: c.email || '',
+      phone: c.phone,
+      created_at: c.created_at || null
+    }));
+  }
+  const db = readLocalDb();
+  return (db.customers || []).map((c) => ({
+    id: c.id,
+    name: c.name,
+    email: c.email || '',
+    phone: c.phone,
+    created_at: c.created_at || null
+  }));
+}
+
 export async function getCustomerById(customerId) {
   if (!customerId) return null;
   if (useSupabase()) {
@@ -250,7 +271,7 @@ export async function createOrder({ customerId, customerName, customerPhone, din
   if (!['dine_in', 'takeaway'].includes(diningMode)) {
     throw Object.assign(new Error('Choose either Dine-in or Takeaway.'), { statusCode: 400 });
   }
-  if (!['upi_sim', 'card_sim', 'cash_at_takeaway'].includes(paymentMethod)) {
+  if (!['upi_sim', 'cash_at_takeaway'].includes(paymentMethod)) {
     throw Object.assign(new Error('Choose a valid payment method.'), { statusCode: 400 });
   }
   if (!Array.isArray(items) || items.length === 0) {
@@ -353,7 +374,7 @@ export async function createOrder({ customerId, customerName, customerPhone, din
   return { order: db.orders[0], deduplicated: false };
 }
 
-export async function updateOrder({ orderId, action, items, isOwner }) {
+export async function updateOrder({ orderId, action, items, isOwner, customerId = null }) {
   if (!orderId || !action) {
     throw Object.assign(new Error('orderId and action are required.'), { statusCode: 400 });
   }
@@ -369,6 +390,9 @@ export async function updateOrder({ orderId, action, items, isOwner }) {
   const localExtra = {};
 
   if (action === 'cancel') {
+    if (!isOwner && (!customerId || !order.customer_id || order.customer_id !== customerId)) {
+      throw Object.assign(new Error('You can only cancel your own order.'), { statusCode: 403 });
+    }
     if (order.status !== 'new') {
       throw Object.assign(new Error('Cancellation is no longer available because the canteen has already accepted this order.'), { statusCode: 409 });
     }
@@ -376,6 +400,9 @@ export async function updateOrder({ orderId, action, items, isOwner }) {
     patch.cancelled_at = nowIso;
     patch.cancellation_seen_by_owner = false;
   } else if (action === 'edit_items') {
+    if (!isOwner && (!customerId || !order.customer_id || order.customer_id !== customerId)) {
+      throw Object.assign(new Error('You can only edit your own order.'), { statusCode: 403 });
+    }
     if (order.status !== 'new') {
       throw Object.assign(new Error('Editing is no longer available because the canteen has already accepted this order.'), { statusCode: 409 });
     }
