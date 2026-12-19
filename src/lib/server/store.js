@@ -271,7 +271,7 @@ export async function createOrder({ customerId, customerName, customerPhone, din
   if (!['dine_in', 'takeaway'].includes(diningMode)) {
     throw Object.assign(new Error('Choose either Dine-in or Takeaway.'), { statusCode: 400 });
   }
-  if (!['upi_sim', 'cash_at_takeaway'].includes(paymentMethod)) {
+  if (!['upi_sim', 'card_sim', 'cash_at_takeaway'].includes(paymentMethod)) {
     throw Object.assign(new Error('Choose a valid payment method.'), { statusCode: 400 });
   }
   if (!Array.isArray(items) || items.length === 0) {
