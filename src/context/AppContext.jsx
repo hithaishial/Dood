@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { apiRequest } from '@/lib/client/api';
 import { LOCAL_ORDERS_KEY, PLATFORM_FEE } from '@/lib/client/constants';
 import { generateClientRequestId, getCanteenStatus } from '@/lib/client/format';
@@ -45,6 +46,7 @@ function playNewOrderChime() {
 }
 
 export function AppProvider({ children }) {
+  const pathname = usePathname();
   const [settings, setSettings] = useState({
     canteen_name: 'Dood',
     accepting_orders: true,
@@ -94,9 +96,12 @@ export function AppProvider({ children }) {
   }, []);
 
   const loadState = useCallback(async (silent = false) => {
+    if (pathname.startsWith('/admin')) return;
     if (!silent) setLoading(true);
     try {
-      const data = await apiRequest('/api/state', { method: 'GET' });
+      const isOwnerArea = pathname.startsWith('/owner');
+      const endpoint = isOwnerArea ? '/api/owner/state' : '/api/customer/state';
+      const data = await apiRequest(endpoint, { method: 'GET' });
       const nextOrders = data.orders || [];
       setSettings(data.settings || { canteen_name: 'Dood', accepting_orders: true, canteen_status: 'open', platform_fee: PLATFORM_FEE });
       setMenu(data.menu || []);
@@ -119,13 +124,19 @@ export function AppProvider({ children }) {
         }
       }
     } catch (err) {
-      if (!silent) {
+      if (pathname.startsWith('/owner') && err.status === 401) {
+        setOwnerAuthenticated(false);
+        setMenu([]);
+        setOrders([]);
+        setSettings({ canteen_name: 'Dood', accepting_orders: true, canteen_status: 'open', platform_fee: PLATFORM_FEE });
+        setErrorBanner('');
+      } else if (!silent) {
         setErrorBanner(err.message || 'Could not load canteen data.');
       }
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [ownerSoundEnabled]);
+  }, [ownerSoundEnabled, pathname]);
 
   useEffect(() => {
     setMyOrderIds(loadSavedOrderIds());

@@ -376,8 +376,7 @@ export default function AdminDashboard() {
             {authBusy ? 'Signing in...' : 'Sign in as Admin'}
           </button>
           <p className="text-[11px] text-slate-500 leading-relaxed">
-            Uses <code className="bg-slate-100 px-1 rounded">ADMIN_PASSCODE</code> on the server (falls back to{' '}
-            <code className="bg-slate-100 px-1 rounded">OWNER_PASSCODE</code> if unset).
+            Uses a separate <code className="bg-slate-100 px-1 rounded">ADMIN_PASSCODE</code> configured on the server.
           </p>
         </form>
       </div>

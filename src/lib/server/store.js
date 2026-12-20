@@ -258,6 +258,50 @@ export async function getFullState() {
   };
 }
 
+// Public menu/settings endpoint: never loads or returns customer orders.
+export async function getPublicState() {
+  if (useSupabase()) {
+    const [settingsRows, menuRows] = await Promise.all([
+      sbFetch('canteen_settings?id=eq.1&select=*'),
+      sbFetch('menu_items?select=*&order=category.asc,name.asc')
+    ]);
+    const settings = settingsRows[0] || {
+      id: 1,
+      canteen_name: 'Dood',
+      accepting_orders: true,
+      canteen_status: 'open',
+      platform_fee: PLATFORM_FEE
+    };
+    settings.platform_fee = PLATFORM_FEE;
+    if (!settings.canteen_status) {
+      settings.canteen_status = settings.accepting_orders === false ? 'paused' : 'open';
+    }
+    return { settings, menu: menuRows || [], storageMode: 'supabase' };
+  }
+
+  const db = readLocalDb();
+  db.settings.platform_fee = PLATFORM_FEE;
+  if (!db.settings.canteen_status) {
+    db.settings.canteen_status = db.settings.accepting_orders === false ? 'paused' : 'open';
+  }
+  return { settings: db.settings, menu: db.menu, storageMode: 'local-file' };
+}
+
+// Customer history is queried in the database by authenticated customer ID.
+// Do not load the global order list and filter it in application code.
+export async function getOrdersForCustomer(customerId) {
+  if (!customerId) return [];
+  if (useSupabase()) {
+    return (await sbFetch(
+      `orders?customer_id=eq.${encodeURIComponent(customerId)}&select=*&order=created_at.desc&limit=100`
+    )) || [];
+  }
+  return readLocalDb().orders
+    .filter((order) => order.customer_id === customerId)
+    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+    .slice(0, 100);
+}
+
 export async function createOrder({ customerId, customerName, customerPhone, diningMode, items, paymentMethod, clientRequestId }) {
   const cleanName = String(customerName || '').trim();
   const cleanPhone = String(customerPhone || '').trim();

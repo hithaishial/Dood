@@ -119,9 +119,6 @@ function getAdminPasscode() {
   if (process.env.ADMIN_PASSCODE && process.env.ADMIN_PASSCODE.trim().length > 0) {
     return process.env.ADMIN_PASSCODE.trim();
   }
-  if (process.env.OWNER_PASSCODE && process.env.OWNER_PASSCODE.trim().length > 0) {
-    return process.env.OWNER_PASSCODE.trim();
-  }
   if (process.env.NODE_ENV !== 'production') {
     return 'admin1234';
   }
@@ -144,6 +141,23 @@ export function isAdminAuthenticated(request) {
   } catch {
     return false;
   }
+}
+
+// Used by server-rendered pages for role-based redirects. Every API handler
+// still checks its own session before returning protected data.
+export function getAuthenticatedRole(request) {
+  try {
+    const cookies = parseCookies(request);
+    const admin = verifySignedToken(cookies[ADMIN_COOKIE_NAME]);
+    if (admin && admin.role === 'admin') return 'admin';
+
+    const owner = verifySignedToken(cookies[OWNER_COOKIE_NAME]);
+    if (owner && owner.role === 'owner') return 'owner';
+
+    const customer = verifySignedToken(cookies[CUSTOMER_COOKIE_NAME]);
+    if (customer && customer.role === 'customer' && customer.sub) return 'customer';
+  } catch {}
+  return null;
 }
 
 export function verifyAdminPasscode(input) {
