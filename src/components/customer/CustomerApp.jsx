@@ -37,14 +37,18 @@ export default function CustomerApp() {
   const [tab, setTab] = useState('menu'); // 'menu' | 'cart' | 'orders'
   const [profileOpen, setProfileOpen] = useState(false);
 
+  const needsProfileCompletion = Boolean(
+    customer && (customer.profileComplete === false || !customer.name?.trim() || !customer.phone?.trim())
+  );
+
   // Poll every 4s only while signed in and not editing cart/profile
   useEffect(() => {
-    if (!customer || tab === 'cart' || profileOpen) return;
+    if (!customer || tab === 'cart' || profileOpen || needsProfileCompletion) return;
     const id = setInterval(() => {
       if (!submitting) loadState(true);
     }, 4000);
     return () => clearInterval(id);
-  }, [customer, tab, profileOpen, submitting, loadState]);
+  }, [customer, tab, profileOpen, needsProfileCompletion, submitting, loadState]);
 
   if (!customer) {
     return <CustomerAuthScreen />;
@@ -227,7 +231,12 @@ export default function CustomerApp() {
         </div>
       </nav>
 
-      {profileOpen && <CustomerProfileModal onClose={() => setProfileOpen(false)} />}
+      {(profileOpen || needsProfileCompletion) && (
+        <CustomerProfileModal
+          forceComplete={needsProfileCompletion}
+          onClose={() => setProfileOpen(false)}
+        />
+      )}
     </div>
   );
 }

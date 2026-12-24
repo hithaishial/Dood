@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Info, LogOut, Search, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Info, LogOut, Search, ShieldCheck } from 'lucide-react';
 import DoodLogo from '@/components/DoodLogo';
+import GoogleSignInButton from '@/components/GoogleSignInButton';
 import { apiRequest } from '@/lib/client/api';
 import { PLATFORM_FEE } from '@/lib/client/constants';
 import { formatDateTimeShort, formatRupees, getCanteenStatus } from '@/lib/client/format';
@@ -10,9 +11,7 @@ import { formatDateTimeShort, formatRupees, getCanteenStatus } from '@/lib/clien
 export default function AdminDashboard() {
   const [adminAuthenticated, setAdminAuthenticated] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
-  const [passcode, setPasscode] = useState('');
   const [authError, setAuthError] = useState('');
-  const [authBusy, setAuthBusy] = useState(false);
 
   const [settings, setSettings] = useState({ canteen_name: 'Dood', accepting_orders: true, canteen_status: 'open', platform_fee: PLATFORM_FEE });
   const [menu, setMenu] = useState([]);
@@ -62,6 +61,26 @@ export default function AdminDashboard() {
   }, [loadOverview]);
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const errorMap = {
+      config: 'Google sign-in is not configured on the server yet. Add Supabase Auth keys and try again.',
+      start_failed: 'Could not start Google sign-in. Please try again.',
+      cancelled: 'Google sign-in was cancelled. Tap below to try again.',
+      session_expired: 'Your sign-in session expired. Please try again.',
+      unverified_email: 'Please use a Google account with a verified email address.',
+      oauth_failed: 'Google sign-in failed. Please try again.'
+    };
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('auth_error');
+    if (code && errorMap[code]) {
+      setAuthError(errorMap[code]);
+      params.delete('auth_error');
+      const next = params.toString() ? `${window.location.pathname}?${params.toString()}` : window.location.pathname;
+      window.history.replaceState({}, '', next);
+    }
+  }, []);
+
+  useEffect(() => {
     if (!adminAuthenticated) return;
     const id = setInterval(() => {
       loadOverview();
@@ -69,25 +88,7 @@ export default function AdminDashboard() {
     return () => clearInterval(id);
   }, [adminAuthenticated, loadOverview]);
 
-  const handleAdminLogin = async (e) => {
-    e.preventDefault();
-    if (!passcode.trim()) return;
-    setAuthBusy(true);
-    setAuthError('');
-    try {
-      await apiRequest('/api/admin/auth', {
-        method: 'POST',
-        body: JSON.stringify({ passcode: passcode.trim() })
-      });
-      setPasscode('');
-      setAdminAuthenticated(true);
-      await loadOverview();
-    } catch (err) {
-      setAuthError(err.message || 'Incorrect admin passcode.');
-    } finally {
-      setAuthBusy(false);
-    }
-  };
+
 
   const handleAdminSignOut = async () => {
     try {
@@ -337,48 +338,30 @@ export default function AdminDashboard() {
   if (!adminAuthenticated) {
     return (
       <div className="flex-1 bg-slate-50 flex items-center justify-center p-4">
-        <form
-          onSubmit={handleAdminLogin}
-          className="w-full max-w-sm bg-white border border-slate-200 rounded-2xl shadow-sm p-6 space-y-4"
-        >
+        <div className="w-full max-w-sm bg-white border border-slate-200 rounded-2xl shadow-lg p-6 space-y-5">
           <div className="flex items-center gap-3">
-            <DoodLogo className="w-10 h-10" />
+            <DoodLogo className="w-11 h-11 shrink-0" />
             <div>
-              <h1 className="text-lg font-extrabold text-slate-900 leading-tight">Dood Admin</h1>
-              <p className="text-xs text-slate-500">Sign in to access /api/admin/overview</p>
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg font-extrabold text-slate-900 leading-tight">Dood Admin</h1>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-900 text-white">
+                  <ShieldCheck className="w-2.5 h-2.5" /> Private
+                </span>
+              </div>
+              <p className="text-xs text-slate-500">Sign in with the registered admin Google account.</p>
             </div>
           </div>
-          <div className="space-y-1.5">
-            <label htmlFor="admin-passcode" className="text-xs font-bold text-slate-700">
-              Admin Passcode
-            </label>
-            <input
-              id="admin-passcode"
-              type="password"
-              value={passcode}
-              onChange={(e) => setPasscode(e.target.value)}
-              placeholder="Enter admin passcode"
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400"
-              autoFocus
-            />
-          </div>
           {authError && (
-            <p className="text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-              {authError}
-            </p>
+            <div className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2.5 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+              <span>{authError}</span>
+            </div>
           )}
-          <button
-            type="submit"
-            disabled={authBusy}
-            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm transition disabled:opacity-60"
-          >
-            <ShieldCheck className="w-4 h-4" />
-            {authBusy ? 'Signing in...' : 'Sign in as Admin'}
-          </button>
-          <p className="text-[11px] text-slate-500 leading-relaxed">
-            Uses a separate <code className="bg-slate-100 px-1 rounded">ADMIN_PASSCODE</code> configured on the server.
+          <GoogleSignInButton from="admin" label="Sign in with Google" />
+          <p className="text-[11px] text-slate-500 leading-relaxed border-t border-slate-100 pt-3">
+            Access is assigned by verified email on the server. Other Google accounts are redirected to the dashboard matching their role.
           </p>
-        </form>
+        </div>
       </div>
     );
   }
@@ -425,7 +408,7 @@ export default function AdminDashboard() {
               type="button"
               onClick={handleAdminSignOut}
               title="Sign out"
-              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100 whitespace-nowrap shrink-0"
             >
               <LogOut className="w-3.5 h-3.5" />
               Sign out

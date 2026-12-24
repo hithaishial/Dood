@@ -1,4 +1,4 @@
--- Dood College Canteen — Supabase Postgres Schema & Migration
+-- Dood College Canteen — Supabase Postgres Schema
 -- Run this in your Supabase Dashboard -> SQL Editor.
 
 create table if not exists public.canteen_settings (
@@ -12,9 +12,10 @@ create table if not exists public.canteen_settings (
 
 create table if not exists public.customers (
   id text primary key,
-  name text not null,
+  auth_user_id text,
+  name text not null default '',
   email text not null default '',
-  phone text not null unique,
+  phone text,
   password_hash text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -64,17 +65,30 @@ alter table public.orders add column if not exists customer_id text references p
 alter table public.orders add column if not exists customer_phone text default '';
 alter table public.orders add column if not exists client_request_id text unique;
 alter table public.orders add column if not exists cancelled_at timestamptz;
+
+alter table public.customers add column if not exists auth_user_id text;
 alter table public.customers alter column password_hash drop not null;
+alter table public.customers alter column phone drop not null;
+alter table public.customers drop constraint if exists customers_phone_key;
+
+drop index if exists public.idx_customers_phone_unique;
+create unique index if not exists idx_customers_phone_nonempty_unique
+  on public.customers (phone)
+  where phone is not null and btrim(phone) <> '';
+
+create unique index if not exists idx_customers_auth_user_id_unique
+  on public.customers (auth_user_id)
+  where auth_user_id is not null and btrim(auth_user_id) <> '';
 
 create index if not exists idx_orders_status_created on public.orders (status, created_at desc);
 create index if not exists idx_orders_customer_id on public.orders (customer_id);
 create index if not exists idx_orders_client_req on public.orders (client_request_id);
 create index if not exists idx_menu_items_category on public.menu_items (category);
-create unique index if not exists idx_customers_phone_unique on public.customers (phone);
 create index if not exists idx_customers_email on public.customers (lower(email));
 
 -- Row Level Security (RLS)
--- All writes, customer OTP auth, and order reads go through server-side Vercel API routes using SUPABASE_SERVICE_ROLE_KEY.
+-- All writes, Google OAuth callbacks, customer profile updates, and order reads go through
+-- server-side Next.js API routes using SUPABASE_SERVICE_ROLE_KEY.
 -- Never expose SUPABASE_SERVICE_ROLE_KEY in frontend code.
 alter table public.canteen_settings enable row level security;
 alter table public.customers enable row level security;
@@ -105,27 +119,4 @@ create policy "No direct anon access to customers"
   with check (false);
 
 -- Refresh PostgREST schema cache
-notify pgrst, 'reload schema';
-
-create table if not exists public.staff_accounts (
-  id text primary key,
-  phone text not null unique,
-  role text not null check (role in ('owner', 'admin')),
-  full_name text not null default '',
-  is_active boolean not null default true,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
-
-create unique index if not exists idx_staff_accounts_phone_unique on public.staff_accounts (phone);
-create index if not exists idx_staff_accounts_role_active on public.staff_accounts (role, is_active);
-
-alter table public.staff_accounts enable row level security;
-
-drop policy if exists "No direct anon access to staff accounts" on public.staff_accounts;
-create policy "No direct anon access to staff accounts"
-  on public.staff_accounts for all
-  using (false)
-  with check (false);
-
 notify pgrst, 'reload schema';

@@ -55,7 +55,7 @@ export function AppProvider({ children }) {
   const [orders, setOrders] = useState([]);
   const [customer, setCustomer] = useState(null);
   const [ownerAuthenticated, setOwnerAuthenticated] = useState(false);
-  const [otpConfigured, setOtpConfigured] = useState(false);
+  const [googleAuthConfigured, setGoogleAuthConfigured] = useState(true);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorBanner, setErrorBanner] = useState('');
@@ -117,7 +117,7 @@ export function AppProvider({ children }) {
       } else {
         setCustomer(data.customer || null);
         setOwnerAuthenticated(false);
-        setOtpConfigured(Boolean(data.otpConfigured));
+        setGoogleAuthConfigured(data.googleAuthConfigured !== false);
       }
       setErrorBanner('');
 
@@ -413,7 +413,7 @@ export function AppProvider({ children }) {
         setCustomer,
         ownerAuthenticated,
         setOwnerAuthenticated,
-        otpConfigured,
+        googleAuthConfigured,
         loading,
         submitting,
         setSubmitting,

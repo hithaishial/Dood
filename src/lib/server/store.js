@@ -53,7 +53,6 @@ function readLocalDb() {
   try {
     const parsed = JSON.parse(fs.readFileSync(LOCAL_DATA_PATH, 'utf8'));
     if (!Array.isArray(parsed.customers)) parsed.customers = [];
-    if (!Array.isArray(parsed.staff_accounts)) parsed.staff_accounts = [];
     if (!parsed.settings.canteen_status) {
       parsed.settings.canteen_status = parsed.settings.accepting_orders === false ? 'paused' : 'open';
     }
@@ -69,11 +68,6 @@ function writeLocalDb(data) {
   fs.writeFileSync(LOCAL_DATA_PATH, JSON.stringify(data, null, 2), 'utf8');
 }
 
-function sanitizeCustomer(c) {
-  if (!c) return null;
-  return { id: c.id, name: c.name, email: c.email || '', phone: c.phone };
-}
-
 function normalizeEmail(email) {
   return String(email || '').trim().toLowerCase();
 }
@@ -85,79 +79,56 @@ export function normalizePhone(phone) {
   return digits;
 }
 
-export function validateCustomerFields({ name, email, phone }) {
+export function isCustomerProfileComplete(customer) {
+  if (!customer) return false;
+  const cleanName = String(customer.name || '').trim();
+  const cleanPhone = normalizePhone(customer.phone || '');
+  return cleanName.length >= 2 && cleanPhone.length >= 10 && cleanPhone.length <= 15;
+}
+
+function sanitizeCustomer(c) {
+  if (!c) return null;
+  const sanitized = {
+    id: c.id,
+    name: c.name || '',
+    email: normalizeEmail(c.email),
+    phone: c.phone || ''
+  };
+  return {
+    ...sanitized,
+    profileComplete: isCustomerProfileComplete(sanitized)
+  };
+}
+
+export function validateCustomerProfileFields({ name, phone }) {
   const cleanName = String(name || '').trim();
-  const cleanEmail = normalizeEmail(email);
   const cleanPhone = normalizePhone(phone);
   if (cleanName.length < 2 || cleanName.length > 60) {
     throw Object.assign(new Error('Please enter your full name (2–60 characters).'), { statusCode: 400 });
   }
-  if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-    throw Object.assign(new Error('Please enter a valid email address.'), { statusCode: 400 });
-  }
   if (cleanPhone.length < 10 || cleanPhone.length > 15) {
-    throw Object.assign(new Error('Please enter a valid 10-digit phone number.'), { statusCode: 400 });
+    throw Object.assign(new Error('Please enter a valid 10-digit contact phone number.'), { statusCode: 400 });
   }
-  return { cleanName, cleanEmail, cleanPhone };
-}
-
-
-// Private server-side lookup for active owner/admin role by verified normalized phone number.
-// Never expose this helper or its table to client code or unverified callers.
-export async function getActiveStaffRoleByPhone(phone) {
-  const cleanPhone = normalizePhone(phone);
-  if (cleanPhone.length < 10 || cleanPhone.length > 15) return null;
-
-  if (useSupabase()) {
-    const rows = await sbFetch(
-      `staff_accounts?phone=eq.${encodeURIComponent(cleanPhone)}&is_active=eq.true&select=id,phone,role,full_name&limit=1`
-    );
-    const row = rows && rows[0];
-    if (!row) return null;
-    if (row.role === 'admin' || row.role === 'owner') {
-      return { id: row.id, phone: row.phone, role: row.role, full_name: row.full_name || '' };
-    }
-    return null;
-  }
-
-  // Local development fallback only (.local-demo-data.json + optional dev env numbers)
-  const db = readLocalDb();
-  const found = (db.staff_accounts || []).find(
-    (s) => s.is_active !== false && normalizePhone(s.phone) === cleanPhone && (s.role === 'admin' || s.role === 'owner')
-  );
-  if (found) {
-    return { id: found.id, phone: found.phone, role: found.role, full_name: found.full_name || '' };
-  }
-  if (process.env.NODE_ENV !== 'production') {
-    const envAdmin = normalizePhone(process.env.ADMIN_PHONE || '');
-    const envOwner = normalizePhone(process.env.OWNER_PHONE || '');
-    if (envAdmin && cleanPhone === envAdmin) {
-      return { id: 'dev-env-admin', phone: cleanPhone, role: 'admin', full_name: 'Admin' };
-    }
-    if (envOwner && cleanPhone === envOwner) {
-      return { id: 'dev-env-owner', phone: cleanPhone, role: 'owner', full_name: 'Owner' };
-    }
-  }
-  return null;
+  return { cleanName, cleanPhone };
 }
 
 export async function getAllCustomers() {
   if (useSupabase()) {
-    const rows = await sbFetch('customers?select=id,name,email,phone,created_at&order=created_at.desc&limit=500');
+    const rows = await sbFetch('customers?select=id,auth_user_id,name,email,phone,created_at&order=created_at.desc&limit=500');
     return (rows || []).map((c) => ({
       id: c.id,
-      name: c.name,
+      name: c.name || '',
       email: c.email || '',
-      phone: c.phone,
+      phone: c.phone || '',
       created_at: c.created_at || null
     }));
   }
   const db = readLocalDb();
   return (db.customers || []).map((c) => ({
     id: c.id,
-    name: c.name,
+    name: c.name || '',
     email: c.email || '',
-    phone: c.phone,
+    phone: c.phone || '',
     created_at: c.created_at || null
   }));
 }
@@ -165,7 +136,7 @@ export async function getAllCustomers() {
 export async function getCustomerById(customerId) {
   if (!customerId) return null;
   if (useSupabase()) {
-    const rows = await sbFetch(`customers?id=eq.${encodeURIComponent(customerId)}&select=id,name,email,phone&limit=1`);
+    const rows = await sbFetch(`customers?id=eq.${encodeURIComponent(customerId)}&select=id,auth_user_id,name,email,phone&limit=1`);
     return rows && rows[0] ? sanitizeCustomer(rows[0]) : null;
   }
   const db = readLocalDb();
@@ -173,66 +144,117 @@ export async function getCustomerById(customerId) {
   return sanitizeCustomer(found);
 }
 
-export async function findCustomerByPhone(phone) {
-  const cleanPhone = normalizePhone(phone);
-  if (cleanPhone.length < 10 || cleanPhone.length > 15) {
-    throw Object.assign(new Error('Please enter a valid 10-digit phone number.'), { statusCode: 400 });
+// Link or create a customer profile strictly from a verified Supabase Google Auth user.
+// Preserves existing customer records/orders by matching auth_user_id first, then verified email.
+export async function upsertCustomerFromGoogleAuth({ authUserId, email, name }) {
+  const cleanAuthId = String(authUserId || '').trim();
+  const cleanEmail = normalizeEmail(email);
+  const cleanName = String(name || '').trim().slice(0, 60);
+  if (!cleanAuthId || !cleanEmail) {
+    throw Object.assign(new Error('Verified Google user ID and email are required.'), { statusCode: 400 });
   }
-  if (useSupabase()) {
-    const rows = await sbFetch(`customers?phone=eq.${encodeURIComponent(cleanPhone)}&select=id,name,email,phone&limit=1`);
-    return rows && rows[0] ? sanitizeCustomer(rows[0]) : null;
-  }
-  const db = readLocalDb();
-  const found = (db.customers || []).find((c) => normalizePhone(c.phone) === cleanPhone);
-  return sanitizeCustomer(found);
-}
 
-export async function createCustomerViaOtp({ name, email, phone }) {
-  const { cleanName, cleanEmail, cleanPhone } = validateCustomerFields({ name, email, phone });
   const now = new Date().toISOString();
-  const newCustomer = {
-    id: `cust-${crypto.randomBytes(6).toString('hex')}`,
-    name: cleanName,
-    email: cleanEmail,
-    phone: cleanPhone,
-    password_hash: null,
-    created_at: now,
-    updated_at: now
-  };
 
   if (useSupabase()) {
-    const existing = await sbFetch(`customers?phone=eq.${encodeURIComponent(cleanPhone)}&select=id&limit=1`);
-    if (existing && existing.length > 0) {
-      throw Object.assign(new Error('An account with this phone number already exists. Please sign in instead.'), { statusCode: 409 });
+    // 1. Lookup by stable Supabase Auth user ID
+    const byAuth = await sbFetch(
+      `customers?auth_user_id=eq.${encodeURIComponent(cleanAuthId)}&select=id,auth_user_id,name,email,phone&limit=1`
+    );
+    if (byAuth && byAuth[0]) {
+      const existing = byAuth[0];
+      const patch = { email: cleanEmail, updated_at: now };
+      if (!String(existing.name || '').trim() && cleanName) patch.name = cleanName;
+      const updated = await sbFetch(`customers?id=eq.${encodeURIComponent(existing.id)}`, {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify(patch)
+      });
+      return sanitizeCustomer((updated && updated[0]) || { ...existing, ...patch });
     }
-    const rows = await sbFetch('customers', {
+
+    // 2. Link legacy customer row with matching verified email (if not linked to another auth user)
+    const byEmail = await sbFetch(
+      `customers?email=ilike.${encodeURIComponent(cleanEmail)}&select=id,auth_user_id,name,email,phone&limit=1`
+    );
+    if (byEmail && byEmail[0] && !byEmail[0].auth_user_id) {
+      const existing = byEmail[0];
+      const patch = { auth_user_id: cleanAuthId, email: cleanEmail, updated_at: now };
+      if (!String(existing.name || '').trim() && cleanName) patch.name = cleanName;
+      const linked = await sbFetch(`customers?id=eq.${encodeURIComponent(existing.id)}`, {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify(patch)
+      });
+      return sanitizeCustomer((linked && linked[0]) || { ...existing, ...patch });
+    }
+
+    // 3. Create new customer profile (phone remains null until customer provides contact phone)
+    const newCustomer = {
+      id: `cust-${crypto.randomBytes(6).toString('hex')}`,
+      auth_user_id: cleanAuthId,
+      name: cleanName,
+      email: cleanEmail,
+      phone: null,
+      password_hash: null,
+      created_at: now,
+      updated_at: now
+    };
+    const created = await sbFetch('customers', {
       method: 'POST',
       headers: { Prefer: 'return=representation' },
       body: JSON.stringify(newCustomer)
     });
-    return sanitizeCustomer(rows[0]);
+    return sanitizeCustomer(created[0]);
   }
 
+  // Local development fallback
   const db = readLocalDb();
-  if ((db.customers || []).some((c) => normalizePhone(c.phone) === cleanPhone)) {
-    throw Object.assign(new Error('An account with this phone number already exists. Please sign in instead.'), { statusCode: 409 });
+  let idx = (db.customers || []).findIndex((c) => c.auth_user_id === cleanAuthId);
+  if (idx === -1) {
+    idx = (db.customers || []).findIndex((c) => !c.auth_user_id && normalizeEmail(c.email) === cleanEmail);
   }
+  if (idx !== -1) {
+    const existing = db.customers[idx];
+    db.customers[idx] = {
+      ...existing,
+      auth_user_id: cleanAuthId,
+      email: cleanEmail,
+      name: String(existing.name || '').trim() || cleanName,
+      updated_at: now
+    };
+    writeLocalDb(db);
+    return sanitizeCustomer(db.customers[idx]);
+  }
+
+  const newCustomer = {
+    id: `cust-${crypto.randomBytes(6).toString('hex')}`,
+    auth_user_id: cleanAuthId,
+    name: cleanName,
+    email: cleanEmail,
+    phone: null,
+    password_hash: null,
+    created_at: now,
+    updated_at: now
+  };
   db.customers.push(newCustomer);
   writeLocalDb(db);
   return sanitizeCustomer(newCustomer);
 }
 
-export async function updateCustomerProfile({ customerId, name, email, phone }) {
-  const { cleanName, cleanEmail, cleanPhone } = validateCustomerFields({ name, email, phone });
+// Updates customer name and contact phone number. Verified Google email is never changed from client input.
+export async function updateCustomerProfile({ customerId, name, phone }) {
+  const { cleanName, cleanPhone } = validateCustomerProfileFields({ name, phone });
   const patch = {
     name: cleanName,
-    email: cleanEmail,
     phone: cleanPhone,
     updated_at: new Date().toISOString()
   };
 
   if (useSupabase()) {
-    const conflict = await sbFetch(`customers?phone=eq.${encodeURIComponent(cleanPhone)}&id=neq.${encodeURIComponent(customerId)}&select=id&limit=1`);
+    const conflict = await sbFetch(
+      `customers?phone=eq.${encodeURIComponent(cleanPhone)}&id=neq.${encodeURIComponent(customerId)}&select=id&limit=1`
+    );
     if (conflict && conflict.length > 0) {
       throw Object.assign(new Error('That phone number is already used by another account.'), { statusCode: 409 });
     }
@@ -307,7 +329,7 @@ export async function createOrder({ customerId, customerName, customerPhone, din
     : null;
 
   if (!cleanName || cleanName.length > 60) {
-    throw Object.assign(new Error('Please sign in or enter your name before placing the order.'), { statusCode: 400 });
+    throw Object.assign(new Error('Please complete your profile name before placing the order.'), { statusCode: 400 });
   }
   if (!['dine_in', 'takeaway'].includes(diningMode)) {
     throw Object.assign(new Error('Choose either Dine-in or Takeaway.'), { statusCode: 400 });

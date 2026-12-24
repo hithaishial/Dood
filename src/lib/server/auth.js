@@ -1,4 +1,4 @@
-// Server-only session & phone-OTP authentication helpers using Node built-in crypto.
+// Server-only session & Supabase Google OAuth (PKCE) authentication helpers using Node built-in crypto.
 // Never import this file from a 'use client' component.
 
 import crypto from 'crypto';
@@ -6,12 +6,12 @@ import crypto from 'crypto';
 const OWNER_COOKIE_NAME = 'restogo_owner_session';
 const ADMIN_COOKIE_NAME = 'restogo_admin_session';
 const CUSTOMER_COOKIE_NAME = 'restogo_customer_session';
-const OTP_CHALLENGE_COOKIE_NAME = 'restogo_otp_challenge';
+const OAUTH_PKCE_COOKIE_NAME = 'dood_oauth_pkce';
+
 const OWNER_SESSION_MAX_AGE_SEC = 60 * 60 * 12; // 12 hours
 const ADMIN_SESSION_MAX_AGE_SEC = 60 * 60 * 12; // 12 hours
 const CUSTOMER_SESSION_MAX_AGE_SEC = 60 * 60 * 24 * 14; // 14 days
-const OTP_EXPIRY_MS = 5 * 60 * 1000; // 5 minutes
-export const OTP_RESEND_COOLDOWN_MS = 30 * 1000; // 30 seconds
+const OAUTH_PKCE_MAX_AGE_SEC = 60 * 10; // 10 minutes
 
 function getSessionSecret() {
   if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
@@ -23,14 +23,8 @@ function getSessionSecret() {
   throw new Error('SESSION_SECRET environment variable must be configured in production (min 16 chars).');
 }
 
-function getOwnerPasscode() {
-  if (process.env.OWNER_PASSCODE && process.env.OWNER_PASSCODE.trim().length > 0) {
-    return process.env.OWNER_PASSCODE.trim();
-  }
-  if (process.env.NODE_ENV !== 'production') {
-    return '1234';
-  }
-  throw new Error('OWNER_PASSCODE environment variable must be configured in production.');
+function getCookieSecurityFlag() {
+  return process.env.NODE_ENV === 'production' ? '; Secure' : '';
 }
 
 function signPayload(payloadB64) {
@@ -77,238 +71,275 @@ function parseCookies(request) {
   return cookies;
 }
 
-// --- Owner Session ---
-export function createSessionToken() {
-  return createSignedToken({
-    role: 'owner',
-    exp: Date.now() + OWNER_SESSION_MAX_AGE_SEC * 1000
-  });
+// --- Email-Based Role Assignment (Server-Only Allowlist) ---
+export function normalizeEmail(email) {
+  return String(email || '').trim().toLowerCase();
 }
 
-export function isOwnerAuthenticated(request) {
+export function getRoleForEmail(email) {
+  const cleanEmail = normalizeEmail(email);
+  if (!cleanEmail) return 'customer';
+
+  const adminEmail = normalizeEmail(process.env.ADMIN_EMAIL);
+  const ownerEmail = normalizeEmail(process.env.OWNER_EMAIL);
+
+  if (adminEmail && cleanEmail === adminEmail) return 'admin';
+  if (ownerEmail && cleanEmail === ownerEmail) return 'owner';
+  return 'customer';
+}
+
+// --- Supabase Auth Google OAuth (PKCE) Helpers ---
+export function isGoogleAuthConfigured() {
+  return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY);
+}
+
+export function getAppOrigin(request) {
+  if (process.env.APP_URL && process.env.APP_URL.trim()) {
+    return process.env.APP_URL.trim().replace(/\/+$/, '');
+  }
+  const forwardedHost = request.headers.get('x-forwarded-host');
+  const forwardedProto = request.headers.get('x-forwarded-proto');
+  if (forwardedHost) {
+    const proto = forwardedProto ? forwardedProto.split(',')[0].trim() : 'https';
+    return `${proto}://${forwardedHost.split(',')[0].trim()}`;
+  }
   try {
-    const cookies = parseCookies(request);
-    const payload = verifySignedToken(cookies[OWNER_COOKIE_NAME]);
-    return Boolean(payload && payload.role === 'owner');
+    return new URL(request.url).origin;
   } catch {
-    return false;
+    return 'http://localhost:3000';
   }
 }
 
-export function verifyPasscode(input) {
-  if (typeof input !== 'string') return false;
-  const expected = getOwnerPasscode();
-  const a = Buffer.from(input.trim());
-  const b = Buffer.from(expected);
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
-}
-
-export function buildSessionCookie(token) {
-  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-  return `${OWNER_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${OWNER_SESSION_MAX_AGE_SEC}${secure}`;
-}
-
-export function buildClearCookie() {
-  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-  return `${OWNER_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`;
-}
-
-
-function getAdminPasscode() {
-  if (process.env.ADMIN_PASSCODE && process.env.ADMIN_PASSCODE.trim().length > 0) {
-    return process.env.ADMIN_PASSCODE.trim();
+export function sanitizeReturnErrorPath(rawPath) {
+  if (rawPath === '/owner' || rawPath === '/admin' || rawPath === '/customer') {
+    return rawPath;
   }
-  if (process.env.NODE_ENV !== 'production') {
-    return 'admin1234';
-  }
-  throw new Error('ADMIN_PASSCODE environment variable must be configured in production.');
+  return '/customer';
 }
 
-// --- Admin Session ---
-export function createAdminSessionToken() {
-  return createSignedToken({
-    role: 'admin',
-    exp: Date.now() + ADMIN_SESSION_MAX_AGE_SEC * 1000
+export function buildGoogleOAuthStart(request, rawErrorPath) {
+  const supabaseUrl = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  if (!supabaseUrl || !process.env.SUPABASE_ANON_KEY) {
+    throw Object.assign(
+      new Error('Google sign-in is not configured on the server yet.'),
+      { statusCode: 503 }
+    );
+  }
+
+  const codeVerifier = crypto.randomBytes(32).toString('base64url');
+  const codeChallenge = crypto
+    .createHash('sha256')
+    .update(codeVerifier)
+    .digest('base64url');
+
+  const origin = getAppOrigin(request);
+  const callbackUrl = `${origin}/api/auth/callback`;
+  const errorPath = sanitizeReturnErrorPath(rawErrorPath);
+
+  const authorizeUrl = new URL(`${supabaseUrl}/auth/v1/authorize`);
+  authorizeUrl.searchParams.set('provider', 'google');
+  authorizeUrl.searchParams.set('redirect_to', callbackUrl);
+  authorizeUrl.searchParams.set('code_challenge', codeChallenge);
+  authorizeUrl.searchParams.set('code_challenge_method', 'S256');
+  authorizeUrl.searchParams.set('prompt', 'select_account');
+
+  const pkceToken = createSignedToken({
+    purpose: 'oauth_pkce',
+    codeVerifier,
+    errorPath,
+    exp: Date.now() + OAUTH_PKCE_MAX_AGE_SEC * 1000
   });
+
+  return {
+    authorizeUrl: authorizeUrl.toString(),
+    pkceCookie: buildOAuthPkceCookie(pkceToken),
+    errorPath
+  };
 }
 
-export function isAdminAuthenticated(request) {
+export function getOAuthPkceFromRequest(request) {
   try {
     const cookies = parseCookies(request);
-    const payload = verifySignedToken(cookies[ADMIN_COOKIE_NAME]);
-    return Boolean(payload && payload.role === 'admin');
-  } catch {
-    return false;
-  }
-}
-
-export function verifyAdminPasscode(input) {
-  if (typeof input !== 'string') return false;
-  const expected = getAdminPasscode();
-  const a = Buffer.from(input.trim());
-  const b = Buffer.from(expected);
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
-}
-
-export function buildAdminSessionCookie(token) {
-  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-  return `${ADMIN_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${ADMIN_SESSION_MAX_AGE_SEC}${secure}`;
-}
-
-export function buildClearAdminCookie() {
-  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-  return `${ADMIN_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`;
-}
-
-// --- Customer Session ---
-export function createCustomerSessionToken(customerId) {
-  return createSignedToken({
-    role: 'customer',
-    sub: customerId,
-    exp: Date.now() + CUSTOMER_SESSION_MAX_AGE_SEC * 1000
-  });
-}
-
-export function getAuthenticatedCustomerId(request) {
-  try {
-    const cookies = parseCookies(request);
-    const payload = verifySignedToken(cookies[CUSTOMER_COOKIE_NAME]);
-    if (!payload || payload.role !== 'customer' || !payload.sub) return null;
-    return String(payload.sub);
-  } catch {
-    return null;
-  }
-}
-
-export function buildCustomerSessionCookie(token) {
-  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-  return `${CUSTOMER_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${CUSTOMER_SESSION_MAX_AGE_SEC}${secure}`;
-}
-
-export function buildClearCustomerCookie() {
-  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-  return `${CUSTOMER_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`;
-}
-
-// --- Phone OTP Challenge (Salted HMAC-SHA256) ---
-export function generateOtpCode() {
-  return String(crypto.randomInt(100000, 1000000));
-}
-
-function hashOtp(phone, otp, salt) {
-  return crypto
-    .createHmac('sha256', getSessionSecret())
-    .update(`${salt}:${phone}:${otp}`)
-    .digest('hex');
-}
-
-export function createOtpChallengeToken({ phone, mode, name, email, otp }) {
-  const salt = crypto.randomBytes(12).toString('hex');
-  return createSignedToken({
-    purpose: 'customer_otp',
-    phone,
-    mode,
-    name: name || '',
-    email: email || '',
-    salt,
-    otpHash: hashOtp(phone, otp, salt),
-    issuedAt: Date.now(),
-    exp: Date.now() + OTP_EXPIRY_MS
-  });
-}
-
-export function getOtpChallengeFromReq(request) {
-  try {
-    const cookies = parseCookies(request);
-    const payload = verifySignedToken(cookies[OTP_CHALLENGE_COOKIE_NAME]);
-    if (!payload || payload.purpose !== 'customer_otp') return null;
+    const payload = verifySignedToken(cookies[OAUTH_PKCE_COOKIE_NAME]);
+    if (!payload || payload.purpose !== 'oauth_pkce' || !payload.codeVerifier) return null;
     return payload;
   } catch {
     return null;
   }
 }
 
-export function verifyOtpCode(phone, otp, challengePayload) {
-  if (!challengePayload || !challengePayload.otpHash || !challengePayload.salt) return false;
-  if (challengePayload.phone !== phone) return false;
-  const cleanOtp = String(otp || '').replace(/\s+/g, '');
-  if (!/^\d{6}$/.test(cleanOtp)) return false;
-  const actualBuf = Buffer.from(hashOtp(phone, cleanOtp, challengePayload.salt), 'hex');
-  const expectedBuf = Buffer.from(challengePayload.otpHash, 'hex');
-  if (actualBuf.length !== expectedBuf.length) return false;
-  return crypto.timingSafeEqual(actualBuf, expectedBuf);
+export function buildOAuthPkceCookie(token) {
+  return `${OAUTH_PKCE_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${OAUTH_PKCE_MAX_AGE_SEC}${getCookieSecurityFlag()}`;
 }
 
-export function buildOtpChallengeCookie(token) {
-  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-  const maxAge = Math.floor(OTP_EXPIRY_MS / 1000);
-  return `${OTP_CHALLENGE_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+export function buildClearOAuthPkceCookie() {
+  return `${OAUTH_PKCE_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${getCookieSecurityFlag()}`;
 }
 
-export function buildClearOtpChallengeCookie() {
-  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-  return `${OTP_CHALLENGE_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`;
-}
-
-export function isSmsProviderConfigured() {
-  return Boolean(
-    (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM_NUMBER) ||
-    (process.env.MSG91_AUTH_KEY && process.env.MSG91_TEMPLATE_ID)
-  );
-}
-
-export async function sendSmsOtp({ phone, otp }) {
-  const toE164 = phone.startsWith('+') ? phone : `+91${phone}`;
-
-  if (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM_NUMBER) {
-    const sid = process.env.TWILIO_ACCOUNT_SID;
-    const auth = Buffer.from(`${sid}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64');
-    const body = new URLSearchParams({
-      To: toE164,
-      From: process.env.TWILIO_FROM_NUMBER,
-      Body: `Your Dood verification code is ${otp}. Valid for 5 minutes.`
-    });
-    const resp = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Basic ${auth}`,
-        'Content-Type': 'application/x-www-form-urlencoded'
-      },
-      body: body.toString()
-    });
-    if (!resp.ok) {
-      const errText = await resp.text().catch(() => '');
-      throw Object.assign(new Error(`SMS delivery failed (${resp.status}). ${errText}`.trim()), { statusCode: 502 });
-    }
-    return { delivered: true, channel: 'twilio_sms' };
+export async function exchangePkceCodeAndGetUser({ code, codeVerifier }) {
+  const supabaseUrl = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const anonKey = (process.env.SUPABASE_ANON_KEY || '').trim();
+  if (!supabaseUrl || !anonKey) {
+    throw Object.assign(new Error('Supabase Auth is not configured on the server.'), { statusCode: 503 });
   }
 
-  if (process.env.MSG91_AUTH_KEY && process.env.MSG91_TEMPLATE_ID) {
-    const mobile = toE164.replace(/^\+/, '');
-    const resp = await fetch('https://control.msg91.com/api/v5/otp', {
-      method: 'POST',
-      headers: {
-        authkey: process.env.MSG91_AUTH_KEY,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        template_id: process.env.MSG91_TEMPLATE_ID,
-        mobile,
-        otp
-      })
-    });
-    if (!resp.ok) {
-      throw Object.assign(new Error(`MSG91 SMS delivery failed (${resp.status}).`), { statusCode: 502 });
-    }
-    return { delivered: true, channel: 'msg91_sms' };
+  const tokenRes = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=pkce`, {
+    method: 'POST',
+    headers: {
+      apikey: anonKey,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      auth_code: String(code),
+      code_verifier: String(codeVerifier)
+    }),
+    cache: 'no-store'
+  });
+
+  const tokenData = await tokenRes.json().catch(() => null);
+  if (!tokenRes.ok || !tokenData || !tokenData.access_token) {
+    throw Object.assign(
+      new Error((tokenData && (tokenData.error_description || tokenData.msg || tokenData.error)) || 'OAuth code exchange failed.'),
+      { statusCode: 401 }
+    );
   }
 
-  throw Object.assign(
-    new Error('SMS OTP provider is not configured on the server.'),
-    { statusCode: 503 }
+  const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+    method: 'GET',
+    headers: {
+      apikey: anonKey,
+      Authorization: `Bearer ${tokenData.access_token}`
+    },
+    cache: 'no-store'
+  });
+
+  const userData = await userRes.json().catch(() => null);
+  if (!userRes.ok || !userData || !userData.id) {
+    throw Object.assign(new Error('Could not verify your Google account with Supabase Auth.'), { statusCode: 401 });
+  }
+
+  const email = normalizeEmail(userData.email);
+  const emailVerified = Boolean(
+    userData.email_confirmed_at ||
+    userData.confirmed_at ||
+    (userData.user_metadata && userData.user_metadata.email_verified === true)
   );
+  if (!email || !emailVerified) {
+    throw Object.assign(new Error('A verified Google email address is required to sign in.'), { statusCode: 403 });
+  }
+
+  const fullName = String(
+    (userData.user_metadata && (userData.user_metadata.full_name || userData.user_metadata.name)) || ''
+  ).trim();
+
+  return {
+    authUserId: String(userData.id),
+    email,
+    name: fullName
+  };
+}
+
+// --- Owner Session ---
+export function createSessionToken({ authUserId = '', email = '' } = {}) {
+  return createSignedToken({
+    role: 'owner',
+    sub: authUserId,
+    email: normalizeEmail(email),
+    exp: Date.now() + OWNER_SESSION_MAX_AGE_SEC * 1000
+  });
+}
+
+export function getOwnerSession(request) {
+  try {
+    const cookies = parseCookies(request);
+    const payload = verifySignedToken(cookies[OWNER_COOKIE_NAME]);
+    if (!payload || payload.role !== 'owner') return null;
+    if (payload.email && getRoleForEmail(payload.email) !== 'owner') return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+export function isOwnerAuthenticated(request) {
+  return Boolean(getOwnerSession(request));
+}
+
+export function buildSessionCookie(token) {
+  return `${OWNER_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${OWNER_SESSION_MAX_AGE_SEC}${getCookieSecurityFlag()}`;
+}
+
+export function buildClearCookie() {
+  return `${OWNER_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${getCookieSecurityFlag()}`;
+}
+
+// --- Admin Session ---
+export function createAdminSessionToken({ authUserId = '', email = '' } = {}) {
+  return createSignedToken({
+    role: 'admin',
+    sub: authUserId,
+    email: normalizeEmail(email),
+    exp: Date.now() + ADMIN_SESSION_MAX_AGE_SEC * 1000
+  });
+}
+
+export function getAdminSession(request) {
+  try {
+    const cookies = parseCookies(request);
+    const payload = verifySignedToken(cookies[ADMIN_COOKIE_NAME]);
+    if (!payload || payload.role !== 'admin') return null;
+    if (payload.email && getRoleForEmail(payload.email) !== 'admin') return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+export function isAdminAuthenticated(request) {
+  return Boolean(getAdminSession(request));
+}
+
+export function buildAdminSessionCookie(token) {
+  return `${ADMIN_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${ADMIN_SESSION_MAX_AGE_SEC}${getCookieSecurityFlag()}`;
+}
+
+export function buildClearAdminCookie() {
+  return `${ADMIN_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${getCookieSecurityFlag()}`;
+}
+
+// --- Customer Session ---
+export function createCustomerSessionToken(customerId, { authUserId = '', email = '' } = {}) {
+  return createSignedToken({
+    role: 'customer',
+    sub: customerId,
+    authUserId: String(authUserId || ''),
+    email: normalizeEmail(email),
+    exp: Date.now() + CUSTOMER_SESSION_MAX_AGE_SEC * 1000
+  });
+}
+
+export function getCustomerSession(request) {
+  try {
+    const cookies = parseCookies(request);
+    const payload = verifySignedToken(cookies[CUSTOMER_COOKIE_NAME]);
+    if (!payload || payload.role !== 'customer' || !payload.sub) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+export function getAuthenticatedCustomerId(request) {
+  const session = getCustomerSession(request);
+  return session ? String(session.sub) : null;
+}
+
+export function buildCustomerSessionCookie(token) {
+  return `${CUSTOMER_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${CUSTOMER_SESSION_MAX_AGE_SEC}${getCookieSecurityFlag()}`;
+}
+
+export function buildClearCustomerCookie() {
+  return `${CUSTOMER_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${getCookieSecurityFlag()}`;
 }
 
 // --- Server Component & Role Isolation Helpers ---
@@ -317,12 +348,16 @@ export function getSessionRoleFromCookieStore(cookieStore) {
   try {
     const adminCookie = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
     const adminPayload = verifySignedToken(adminCookie);
-    if (adminPayload && adminPayload.role === 'admin') return 'admin';
+    if (adminPayload && adminPayload.role === 'admin') {
+      if (!adminPayload.email || getRoleForEmail(adminPayload.email) === 'admin') return 'admin';
+    }
   } catch {}
   try {
     const ownerCookie = cookieStore.get(OWNER_COOKIE_NAME)?.value;
     const ownerPayload = verifySignedToken(ownerCookie);
-    if (ownerPayload && ownerPayload.role === 'owner') return 'owner';
+    if (ownerPayload && ownerPayload.role === 'owner') {
+      if (!ownerPayload.email || getRoleForEmail(ownerPayload.email) === 'owner') return 'owner';
+    }
   } catch {}
   try {
     const custCookie = cookieStore.get(CUSTOMER_COOKIE_NAME)?.value;
@@ -333,9 +368,18 @@ export function getSessionRoleFromCookieStore(cookieStore) {
 }
 
 export function buildClearOtherRoleCookies(keepRole) {
-  const cookies = [];
+  const cookies = [buildClearOAuthPkceCookie()];
   if (keepRole !== 'customer') cookies.push(buildClearCustomerCookie());
   if (keepRole !== 'owner') cookies.push(buildClearCookie());
   if (keepRole !== 'admin') cookies.push(buildClearAdminCookie());
   return cookies;
+}
+
+export function buildClearAllAuthCookies() {
+  return [
+    buildClearCustomerCookie(),
+    buildClearCookie(),
+    buildClearAdminCookie(),
+    buildClearOAuthPkceCookie()
+  ];
 }

@@ -1,41 +1,16 @@
-import { jsonResponse, readJsonBody } from '@/lib/server/http';
-import {
-  isOwnerAuthenticated,
-  verifyPasscode,
-  createSessionToken,
-  buildSessionCookie,
-  buildClearCookie,
-  buildClearOtherRoleCookies
-} from '@/lib/server/auth';
+import { buildClearAllAuthCookies, getOwnerSession } from '@/lib/server/auth';
+import { jsonResponse } from '@/lib/server/http';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request) {
-  return jsonResponse({ ownerAuthenticated: isOwnerAuthenticated(request) });
-}
-
-export async function POST(request) {
-  try {
-    const body = await readJsonBody(request);
-    if (!verifyPasscode(body.passcode)) {
-      return jsonResponse({ error: 'Incorrect owner passcode. Please try again.' }, 401);
-    }
-    const token = createSessionToken();
-    return jsonResponse(
-      { ownerAuthenticated: true, message: 'Signed in to Owner Dashboard.' },
-      200,
-      [buildSessionCookie(token), ...buildClearOtherRoleCookies('owner')]
-    );
-  } catch (err) {
-    return jsonResponse({ error: err.message || 'Authentication error.' }, err.statusCode || 500);
-  }
+  const session = getOwnerSession(request);
+  return jsonResponse({
+    authenticated: Boolean(session),
+    email: session?.email || null
+  });
 }
 
 export async function DELETE() {
-  return jsonResponse(
-    { ownerAuthenticated: false, message: 'Signed out of Owner Dashboard.' },
-    200,
-    [buildClearCookie,
-  buildClearOtherRoleCookies()]
-  );
+  return jsonResponse({ ok: true }, 200, buildClearAllAuthCookies());
 }
