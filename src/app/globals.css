@@ -18,6 +18,61 @@ body {
   scrollbar-width: none;
 }
 
+/* Dood startup splash animations */
+@keyframes doodStampDrop {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px) scale(1.75) rotate(-12deg);
+  }
+  48% {
+    opacity: 1;
+    transform: translateY(2px) scale(0.92) rotate(2.5deg);
+  }
+  72% {
+    opacity: 1;
+    transform: translateY(-1px) scale(1.03) rotate(-1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes doodStampRing {
+  0%, 40% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  52% {
+    opacity: 0.75;
+    transform: scale(1.02);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.42);
+  }
+}
+
+@keyframes doodTaglineReveal {
+  0%, 28% {
+    opacity: 0;
+    transform: translateX(-10px) translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) translateY(0);
+  }
+}
+
+@keyframes doodSplashBar {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
 @keyframes splashFadeOut {
   from {
     opacity: 1;
@@ -29,6 +84,46 @@ body {
   }
 }
 
+.dood-stamp-drop {
+  animation: doodStampDrop 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.dood-stamp-ring {
+  animation: doodStampRing 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.dood-tagline-reveal {
+  animation: doodTaglineReveal 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+  will-change: transform, opacity;
+}
+
+.dood-splash-bar {
+  animation: doodSplashBar 1.45s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  will-change: transform;
+}
+
 .splash-fade-out {
-  animation: splashFadeOut 0.35s ease forwards;
+  animation: splashFadeOut 0.42s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dood-stamp-drop,
+  .dood-tagline-reveal {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .dood-stamp-ring {
+    animation: none;
+    opacity: 0;
+  }
+  .dood-splash-bar {
+    animation: none;
+    transform: scaleX(1);
+  }
+  .splash-fade-out {
+    animation: splashFadeOut 0.2s linear forwards;
+  }
 }
