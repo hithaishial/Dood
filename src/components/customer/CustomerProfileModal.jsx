@@ -36,74 +36,76 @@ export default function CustomerProfileModal({ onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-2xl bg-[#15151a] border border-zinc-800 p-5 shadow-2xl space-y-4">
+    <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-white border border-slate-200 rounded-2xl p-5 shadow-2xl space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-extrabold text-white">Your Profile</h2>
+          <h2 className="text-base font-extrabold text-slate-900">Your Profile</h2>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800"
-            aria-label="Close"
+            aria-label="Close profile"
+            className="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 flex items-center justify-center"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {error && (
-          <div className="p-2.5 rounded-xl bg-red-950/80 border border-red-700 text-red-200 text-xs">{error}</div>
-        )}
-
         <form onSubmit={handleSave} className="space-y-3">
           <div>
-            <label className="block text-xs font-bold text-zinc-300 mb-1">Full name</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Full Name</label>
             <input
               type="text"
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-sm focus:outline-none focus:border-red-500"
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-200 focus:border-red-500"
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-zinc-300 mb-1">Email (optional)</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-sm focus:outline-none focus:border-red-500"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-zinc-300 mb-1">Phone number</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Phone Number</label>
             <input
               type="tel"
               required
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-sm focus:outline-none focus:border-red-500"
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-200 focus:border-red-500"
             />
           </div>
-          <div className="flex items-center justify-between gap-2 pt-2">
-            <button
-              type="button"
-              onClick={async () => {
-                await customerSignOut();
-                onClose();
-              }}
-              className="min-h-[42px] px-4 py-2 rounded-xl border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-xs font-bold"
-            >
-              Sign out
-            </button>
-            <button
-              type="submit"
-              disabled={busy}
-              className="min-h-[42px] px-5 py-2 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-60 text-white font-extrabold text-sm"
-            >
-              {busy ? 'Saving...' : 'Save changes'}
-            </button>
+          <div>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Email (optional)</label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-200 focus:border-red-500"
+            />
           </div>
+
+          {error && (
+            <p className="text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-xl p-2.5">
+              {error}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={busy}
+            className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white text-sm font-extrabold transition"
+          >
+            {busy ? 'Saving...' : 'Save Changes'}
+          </button>
         </form>
+
+        <button
+          type="button"
+          onClick={async () => {
+            await customerSignOut();
+            onClose();
+          }}
+          className="w-full py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-red-50 hover:border-red-200 hover:text-red-700 text-slate-700 text-xs font-bold transition"
+        >
+          Sign Out
+        </button>
       </div>
     </div>
   );

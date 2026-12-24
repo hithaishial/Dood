@@ -53,6 +53,7 @@ function readLocalDb() {
   try {
     const parsed = JSON.parse(fs.readFileSync(LOCAL_DATA_PATH, 'utf8'));
     if (!Array.isArray(parsed.customers)) parsed.customers = [];
+    if (!Array.isArray(parsed.staff_accounts)) parsed.staff_accounts = [];
     if (!parsed.settings.canteen_status) {
       parsed.settings.canteen_status = parsed.settings.accepting_orders === false ? 'paused' : 'open';
     }
@@ -98,6 +99,46 @@ export function validateCustomerFields({ name, email, phone }) {
     throw Object.assign(new Error('Please enter a valid 10-digit phone number.'), { statusCode: 400 });
   }
   return { cleanName, cleanEmail, cleanPhone };
+}
+
+
+// Private server-side lookup for active owner/admin role by verified normalized phone number.
+// Never expose this helper or its table to client code or unverified callers.
+export async function getActiveStaffRoleByPhone(phone) {
+  const cleanPhone = normalizePhone(phone);
+  if (cleanPhone.length < 10 || cleanPhone.length > 15) return null;
+
+  if (useSupabase()) {
+    const rows = await sbFetch(
+      `staff_accounts?phone=eq.${encodeURIComponent(cleanPhone)}&is_active=eq.true&select=id,phone,role,full_name&limit=1`
+    );
+    const row = rows && rows[0];
+    if (!row) return null;
+    if (row.role === 'admin' || row.role === 'owner') {
+      return { id: row.id, phone: row.phone, role: row.role, full_name: row.full_name || '' };
+    }
+    return null;
+  }
+
+  // Local development fallback only (.local-demo-data.json + optional dev env numbers)
+  const db = readLocalDb();
+  const found = (db.staff_accounts || []).find(
+    (s) => s.is_active !== false && normalizePhone(s.phone) === cleanPhone && (s.role === 'admin' || s.role === 'owner')
+  );
+  if (found) {
+    return { id: found.id, phone: found.phone, role: found.role, full_name: found.full_name || '' };
+  }
+  if (process.env.NODE_ENV !== 'production') {
+    const envAdmin = normalizePhone(process.env.ADMIN_PHONE || '');
+    const envOwner = normalizePhone(process.env.OWNER_PHONE || '');
+    if (envAdmin && cleanPhone === envAdmin) {
+      return { id: 'dev-env-admin', phone: cleanPhone, role: 'admin', full_name: 'Admin' };
+    }
+    if (envOwner && cleanPhone === envOwner) {
+      return { id: 'dev-env-owner', phone: cleanPhone, role: 'owner', full_name: 'Owner' };
+    }
+  }
+  return null;
 }
 
 export async function getAllCustomers() {
@@ -258,50 +299,6 @@ export async function getFullState() {
   };
 }
 
-// Public menu/settings endpoint: never loads or returns customer orders.
-export async function getPublicState() {
-  if (useSupabase()) {
-    const [settingsRows, menuRows] = await Promise.all([
-      sbFetch('canteen_settings?id=eq.1&select=*'),
-      sbFetch('menu_items?select=*&order=category.asc,name.asc')
-    ]);
-    const settings = settingsRows[0] || {
-      id: 1,
-      canteen_name: 'Dood',
-      accepting_orders: true,
-      canteen_status: 'open',
-      platform_fee: PLATFORM_FEE
-    };
-    settings.platform_fee = PLATFORM_FEE;
-    if (!settings.canteen_status) {
-      settings.canteen_status = settings.accepting_orders === false ? 'paused' : 'open';
-    }
-    return { settings, menu: menuRows || [], storageMode: 'supabase' };
-  }
-
-  const db = readLocalDb();
-  db.settings.platform_fee = PLATFORM_FEE;
-  if (!db.settings.canteen_status) {
-    db.settings.canteen_status = db.settings.accepting_orders === false ? 'paused' : 'open';
-  }
-  return { settings: db.settings, menu: db.menu, storageMode: 'local-file' };
-}
-
-// Customer history is queried in the database by authenticated customer ID.
-// Do not load the global order list and filter it in application code.
-export async function getOrdersForCustomer(customerId) {
-  if (!customerId) return [];
-  if (useSupabase()) {
-    return (await sbFetch(
-      `orders?customer_id=eq.${encodeURIComponent(customerId)}&select=*&order=created_at.desc&limit=100`
-    )) || [];
-  }
-  return readLocalDb().orders
-    .filter((order) => order.customer_id === customerId)
-    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-    .slice(0, 100);
-}
-
 export async function createOrder({ customerId, customerName, customerPhone, diningMode, items, paymentMethod, clientRequestId }) {
   const cleanName = String(customerName || '').trim();
   const cleanPhone = String(customerPhone || '').trim();
@@ -315,7 +312,7 @@ export async function createOrder({ customerId, customerName, customerPhone, din
   if (!['dine_in', 'takeaway'].includes(diningMode)) {
     throw Object.assign(new Error('Choose either Dine-in or Takeaway.'), { statusCode: 400 });
   }
-  if (!['upi_sim', 'card_sim', 'cash_at_takeaway'].includes(paymentMethod)) {
+  if (!['upi_sim', 'cash_at_takeaway'].includes(paymentMethod)) {
     throw Object.assign(new Error('Choose a valid payment method.'), { statusCode: 400 });
   }
   if (!Array.isArray(items) || items.length === 0) {

@@ -3,12 +3,12 @@
 import { useEffect, useState } from 'react';
 import {
   ChevronRight,
-  Clock,
+  ClipboardList,
   DoorClosed,
   PauseCircle,
   ShoppingCart,
-  UserCheck,
-  Utensils,
+  User,
+  UtensilsCrossed,
   WifiOff
 } from 'lucide-react';
 import DoodLogo from '@/components/DoodLogo';
@@ -37,7 +37,7 @@ export default function CustomerApp() {
   const [tab, setTab] = useState('menu'); // 'menu' | 'cart' | 'orders'
   const [profileOpen, setProfileOpen] = useState(false);
 
-  // Poll every 4s only while signed in and not on cart so typing/checkout is never disturbed
+  // Poll every 4s only while signed in and not editing cart/profile
   useEffect(() => {
     if (!customer || tab === 'cart' || profileOpen) return;
     const id = setInterval(() => {
@@ -53,85 +53,62 @@ export default function CustomerApp() {
   const cartInfo = computeCartTotals();
   const cStatus = getCanteenStatus(settings);
   const trackedOrders = orders.filter((o) => myOrderIds.includes(o.id) || o.customer_id === customer.id);
-  const activeOrderCount = trackedOrders.filter((o) => ['new', 'confirmed', 'preparing', 'ready'].includes(o.status)).length;
-  const showFloatingCartBar = tab === 'menu' && cartInfo.totalQty > 0;
+  const isCompleted = (o) =>
+    o.status === 'ready' && !(o.payment_method === 'cash_at_takeaway' && o.payment_status === 'unpaid_cash');
+  const activeOrdersCount = trackedOrders.filter(
+    (o) => !isCompleted(o) && o.status !== 'cancelled' && o.status !== 'declined'
+  ).length;
 
   return (
-    <div className={`flex-1 bg-[#0b0b0d] text-zinc-100 overflow-x-hidden ${showFloatingCartBar ? 'pb-44 md:pb-28' : 'pb-28 md:pb-16'}`}>
-      <header className="sticky top-0 z-30 bg-[#0b0b0d]/95 backdrop-blur border-b border-zinc-800/80">
-        <div className="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 md:py-0 md:h-14 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
-          <div className="flex items-center justify-between gap-2 min-w-0">
-            <div className="flex items-center gap-2 shrink-0">
-              <DoodLogo className="w-9 h-9 shadow-sm" />
-              <div className="leading-none">
-                <h1 className="text-xl sm:text-[22px] font-extrabold tracking-tight text-white whitespace-nowrap leading-none">
-                  D<span className="text-red-500">oo</span>d
-                </h1>
-                <p className="text-[10px] text-zinc-400 font-medium whitespace-nowrap leading-tight hidden sm:block">
-                  Food, minus the queue.
-                </p>
+    <div className="flex-1 flex flex-col min-h-screen bg-slate-50 text-slate-900">
+      {/* Clean single-row mobile header: Dood logo + name + tagline left | compact Dine-in/Takeaway + icon-only profile right */}
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+        <div className="max-w-5xl mx-auto px-3 sm:px-4 h-16 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setTab('menu')}
+            className="flex items-center gap-2 min-w-0 text-left"
+          >
+            <DoodLogo className="w-9 h-9 shrink-0 rounded-full border border-red-100" />
+            <div className="leading-tight min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="text-base sm:text-lg font-black tracking-tight text-slate-900">Dood</span>
+                {cStatus === 'open' && (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    Open
+                  </span>
+                )}
+                {cStatus === 'paused' && (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                    Paused
+                  </span>
+                )}
+                {cStatus === 'closed' && (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-700 border border-red-200 whitespace-nowrap shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+                    Closed
+                  </span>
+                )}
               </div>
-              <span
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                  cStatus === 'open'
-                    ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                    : cStatus === 'closed'
-                      ? 'bg-red-500/15 text-red-300 border border-red-500/30'
-                      : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    cStatus === 'open' ? 'bg-emerald-400' : cStatus === 'closed' ? 'bg-red-400' : 'bg-amber-400'
-                  }`}
-                />
-                {cStatus === 'open' ? 'Open' : cStatus === 'closed' ? 'Closed' : 'Paused'}
-              </span>
+              <p className="text-[11px] text-slate-500 truncate">Food, minus the queue.</p>
             </div>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => setProfileOpen(true)}
-              className="md:hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-100 text-xs font-bold transition max-w-[130px] shrink-0"
-            >
-              <UserCheck className="w-3.5 h-3.5 text-red-400 shrink-0" />
-              <span className="truncate">{customer.name.split(' ')[0]}</span>
-            </button>
-          </div>
-
-          {/* Mobile Dining selector (hidden on Cart so only Cart's ORDER TYPE selector appears) */}
-          {tab !== 'cart' && (
-            <div className="grid grid-cols-2 md:hidden gap-1 rounded-xl bg-zinc-900 p-1 border border-zinc-800">
-              <button
-                type="button"
-                onClick={() => setDiningMode('dine_in')}
-                className={`py-1.5 rounded-lg text-xs font-bold transition ${
-                  diningMode === 'dine_in' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-white'
-                }`}
-              >
-                Dine-in
-              </button>
-              <button
-                type="button"
-                onClick={() => setDiningMode('takeaway')}
-                className={`py-1.5 rounded-lg text-xs font-bold transition ${
-                  diningMode === 'takeaway' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-white'
-                }`}
-              >
-                Takeaway
-              </button>
-            </div>
-          )}
-
-          {/* Desktop controls */}
-          <div className="hidden md:flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Compact Dine-in / Takeaway toggle (hidden on Cart so Cart has the only ORDER TYPE selector) */}
             {tab !== 'cart' && (
-              <div className="inline-flex rounded-xl bg-zinc-900 p-0.5 border border-zinc-800">
+              <div
+                className="inline-flex items-center bg-slate-100 p-0.5 rounded-full border border-slate-200 text-[10px] sm:text-[11px] font-bold shrink-0"
+                role="group"
+                aria-label="Order type"
+              >
                 <button
                   type="button"
                   onClick={() => setDiningMode('dine_in')}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
-                    diningMode === 'dine_in' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-white'
+                  className={`px-2 sm:px-2.5 py-1 rounded-full whitespace-nowrap transition ${
+                    diningMode === 'dine_in' ? 'bg-red-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   Dine-in
@@ -139,8 +116,8 @@ export default function CustomerApp() {
                 <button
                   type="button"
                   onClick={() => setDiningMode('takeaway')}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
-                    diningMode === 'takeaway' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-white'
+                  className={`px-2 sm:px-2.5 py-1 rounded-full whitespace-nowrap transition ${
+                    diningMode === 'takeaway' ? 'bg-red-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   Takeaway
@@ -151,160 +128,103 @@ export default function CustomerApp() {
             <button
               type="button"
               onClick={() => setProfileOpen(true)}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-100 text-xs font-bold"
+              aria-label="Profile"
+              title="Profile"
+              className="w-9 h-9 rounded-full bg-slate-100 hover:bg-red-50 text-slate-700 hover:text-red-600 border border-slate-200 flex items-center justify-center shrink-0 transition"
             >
-              <UserCheck className="w-3.5 h-3.5 text-red-400" />
-              <span>{customer.name.split(' ')[0]}</span>
+              <User className="w-4 h-4" />
             </button>
-
-            <nav className="inline-flex items-center gap-1 bg-zinc-900 p-0.5 rounded-xl border border-zinc-800">
-              <button
-                type="button"
-                onClick={() => setTab('menu')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
-                  tab === 'menu' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-white'
-                }`}
-              >
-                Menu
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('cart')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 ${
-                  tab === 'cart' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-white'
-                }`}
-              >
-                <span>Cart</span>
-                {cartInfo.totalQty > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-black">
-                    {cartInfo.totalQty}
-                  </span>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('orders')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 ${
-                  tab === 'orders' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-white'
-                }`}
-              >
-                <span>Orders</span>
-                {activeOrderCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black">
-                    {activeOrderCount}
-                  </span>
-                )}
-              </button>
-            </nav>
           </div>
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-3 sm:px-4 pt-3.5 sm:pt-5">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-4 pt-4 pb-28 space-y-4">
         {errorBanner && (
-          <div className="mb-3.5 p-3 rounded-xl bg-red-950/70 border border-red-800 text-red-200 text-xs sm:text-sm flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <WifiOff className="w-4 h-4 shrink-0" />
-              <span className="truncate">{errorBanner}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => loadState(false)}
-              className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold shrink-0"
-            >
-              Retry
-            </button>
+          <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm flex items-center gap-2">
+            <WifiOff className="w-4 h-4 shrink-0" />
+            <span>{errorBanner}</span>
           </div>
         )}
 
         {cStatus === 'paused' && (
-          <div className="mb-3.5 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/40 text-amber-200 flex items-start gap-2.5">
-            <PauseCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-            <div className="text-xs sm:text-sm">
-              <p className="font-bold text-amber-100">New orders are temporarily paused</p>
-              <p className="text-amber-200/80 mt-0.5">You can still browse the menu and track your active orders.</p>
-            </div>
+          <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-2.5 text-xs sm:text-sm">
+            <PauseCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <p className="font-semibold">New orders are temporarily paused. Please check back shortly.</p>
           </div>
         )}
 
         {cStatus === 'closed' && (
-          <div className="mb-3.5 p-3.5 rounded-xl bg-red-500/10 border border-red-500/40 text-red-200 flex items-start gap-2.5">
-            <DoorClosed className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-            <div className="text-xs sm:text-sm">
-              <p className="font-bold text-red-100">The canteen is currently closed</p>
-              <p className="text-red-200/80 mt-0.5">New orders cannot be placed until the canteen reopens.</p>
-            </div>
+          <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-red-800 flex items-start gap-2.5 text-xs sm:text-sm">
+            <DoorClosed className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+            <p className="font-semibold">The canteen is currently closed. New orders are turned off.</p>
           </div>
         )}
 
-        {tab === 'menu' && <CustomerMenu />}
+        {tab === 'menu' && <CustomerMenu onOpenCart={() => setTab('cart')} />}
         {tab === 'cart' && (
           <CustomerCart
-            onBackToMenu={() => {
-              setTab('menu');
-              window.scrollTo(0, 0);
-            }}
-            onOrderPlaced={() => {
-              setTab('orders');
-              window.scrollTo(0, 0);
-            }}
+            onBackToMenu={() => setTab('menu')}
+            onOrderPlaced={() => setTab('orders')}
           />
         )}
-        {tab === 'orders' && <CustomerOrders />}
+        {tab === 'orders' && <CustomerOrders onReorder={() => setTab('cart')} />}
       </main>
 
-      {showFloatingCartBar && (
-        <div className="fixed bottom-16 md:bottom-5 left-3 right-3 md:left-auto md:right-6 md:w-80 z-30">
+      {/* Floating Cart Bar (above bottom nav) */}
+      {tab === 'menu' && cartInfo.totalQty > 0 && (
+        <div className="fixed bottom-16 left-0 right-0 z-30 px-3 sm:px-4 pointer-events-none">
           <button
             type="button"
-            onClick={() => {
-              setTab('cart');
-              window.scrollTo(0, 0);
-            }}
-            className="w-full py-3.5 px-4 rounded-2xl bg-red-600 hover:bg-red-500 text-white shadow-2xl flex items-center justify-between gap-2 font-extrabold text-sm"
+            onClick={() => setTab('cart')}
+            className="pointer-events-auto max-w-lg w-full mx-auto bg-red-600 hover:bg-red-700 text-white rounded-2xl px-4 py-3 shadow-xl flex items-center justify-between transition"
           >
-            <span>
-              {cartInfo.totalQty} {cartInfo.totalQty === 1 ? 'item' : 'items'} • {formatRupees(cartInfo.total)}
-            </span>
-            <span className="inline-flex items-center gap-1">
+            <div className="text-left leading-tight">
+              <p className="text-[11px] font-semibold text-red-100">
+                {cartInfo.totalQty} item{cartInfo.totalQty > 1 ? 's' : ''} in cart
+              </p>
+              <p className="text-sm font-black">{formatRupees(cartInfo.total)}</p>
+            </div>
+            <span className="inline-flex items-center gap-1 text-xs font-extrabold bg-white/15 px-3 py-1.5 rounded-xl">
               View Cart <ChevronRight className="w-4 h-4" />
             </span>
           </button>
         </div>
       )}
 
-      {/* Mobile bottom tab bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#0b0b0d]/95 backdrop-blur border-t border-zinc-800 grid grid-cols-3">
-        {[
-          { id: 'menu', label: 'Menu', Icon: Utensils, badge: 0 },
-          { id: 'cart', label: 'Cart', Icon: ShoppingCart, badge: cartInfo.totalQty },
-          { id: 'orders', label: 'Orders', Icon: Clock, badge: activeOrderCount }
-        ].map(({ id, label, Icon, badge }) => {
-          const active = tab === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => {
-                setTab(id);
-                window.scrollTo(0, 0);
-              }}
-              className={`py-2.5 flex flex-col items-center gap-0.5 text-[11px] font-bold relative ${
-                active ? 'text-red-500' : 'text-zinc-400'
-              }`}
-            >
-              <div className="relative">
-                <Icon className="w-5 h-5" />
-                {badge > 0 && (
-                  <span className="absolute -top-1.5 -right-2 px-1.5 py-0.2 rounded-full bg-red-600 text-white text-[9px] font-black">
-                    {badge}
-                  </span>
-                )}
-              </div>
-              <span>{label}</span>
-            </button>
-          );
-        })}
+      {/* Clean mobile bottom navigation (no links to Owner/Admin) */}
+      <nav className="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200">
+        <div className="max-w-lg mx-auto grid grid-cols-3 h-14 text-[11px] font-bold">
+          <button
+            type="button"
+            onClick={() => setTab('menu')}
+            className={`flex flex-col items-center justify-center gap-0.5 transition ${
+              tab === 'menu' ? 'text-red-600' : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <UtensilsCrossed className="w-4 h-4" />
+            <span>Menu</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('orders')}
+            className={`flex flex-col items-center justify-center gap-0.5 transition ${
+              tab === 'orders' ? 'text-red-600' : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <ClipboardList className="w-4 h-4" />
+            <span>Orders{activeOrdersCount > 0 ? ` (${activeOrdersCount})` : ''}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('cart')}
+            className={`flex flex-col items-center justify-center gap-0.5 transition ${
+              tab === 'cart' ? 'text-red-600' : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <ShoppingCart className="w-4 h-4" />
+            <span>Cart{cartInfo.totalQty > 0 ? ` (${cartInfo.totalQty})` : ''}</span>
+          </button>
+        </div>
       </nav>
 
       {profileOpen && <CustomerProfileModal onClose={() => setProfileOpen(false)} />}

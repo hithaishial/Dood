@@ -1,11 +1,11 @@
-import { headers } from 'next/headers';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { getAuthenticatedRole } from '@/lib/server/auth';
+import { getSessionRoleFromCookieStore } from '@/lib/server/auth';
 
 export const dynamic = 'force-dynamic';
 
 export default function HomePage() {
-  const role = getAuthenticatedRole({ headers: headers() });
+  const role = getSessionRoleFromCookieStore(cookies());
   if (role === 'admin') redirect('/admin');
   if (role === 'owner') redirect('/owner');
   redirect('/customer');

@@ -106,3 +106,26 @@ create policy "No direct anon access to customers"
 
 -- Refresh PostgREST schema cache
 notify pgrst, 'reload schema';
+
+create table if not exists public.staff_accounts (
+  id text primary key,
+  phone text not null unique,
+  role text not null check (role in ('owner', 'admin')),
+  full_name text not null default '',
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create unique index if not exists idx_staff_accounts_phone_unique on public.staff_accounts (phone);
+create index if not exists idx_staff_accounts_role_active on public.staff_accounts (role, is_active);
+
+alter table public.staff_accounts enable row level security;
+
+drop policy if exists "No direct anon access to staff accounts" on public.staff_accounts;
+create policy "No direct anon access to staff accounts"
+  on public.staff_accounts for all
+  using (false)
+  with check (false);
+
+notify pgrst, 'reload schema';

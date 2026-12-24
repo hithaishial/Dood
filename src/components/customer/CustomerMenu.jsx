@@ -1,13 +1,25 @@
 'use client';
 
 import { useState } from 'react';
-import { Clock, LayoutGrid, Minus, Plus, Search, SearchX } from 'lucide-react';
+import { Clock, LayoutGrid, Minus, Plus, RotateCcw, Search, SearchX } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { CATEGORY_PLATE_IMAGES, CATEGORY_SHORT_LABELS } from '@/lib/client/constants';
-import { formatRupees, getCanteenStatus } from '@/lib/client/format';
+import { formatClockTime, formatRupees, getCanteenStatus } from '@/lib/client/format';
 
-export default function CustomerMenu() {
-  const { menu, cart, setCartQty, settings, loading } = useApp();
+export default function CustomerMenu({ onOpenCart }) {
+  const {
+    menu,
+    orders,
+    customer,
+    myOrderIds,
+    cart,
+    setCartQty,
+    setDiningMode,
+    diningMode,
+    settings,
+    loading,
+    showToast
+  } = useApp();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
 
@@ -25,192 +37,260 @@ export default function CustomerMenu() {
 
   const cStatus = getCanteenStatus(settings);
 
+  // Real-data-only "Reorder your last order" derived strictly from the signed-in customer's orders
+  const myOrders = orders.filter(
+    (o) => myOrderIds.includes(o.id) || (customer && o.customer_id === customer.id)
+  );
+  const completedOrders = myOrders.filter(
+    (o) => o.status === 'ready' && !(o.payment_method === 'cash_at_takeaway' && o.payment_status === 'unpaid_cash')
+  );
+  const lastOrder =
+    completedOrders[0] ||
+    myOrders.find((o) => o.status !== 'cancelled' && o.status !== 'declined') ||
+    null;
+
+  const handleReorder = (order) => {
+    if (cStatus !== 'open') {
+      showToast(cStatus === 'closed' ? 'The canteen is currently closed.' : 'New orders are currently paused.', 'error');
+      return;
+    }
+    const menuById = new Map(menu.map((m) => [m.id, m]));
+    let added = 0;
+    let skipped = 0;
+    for (const it of order.items || []) {
+      const m = menuById.get(it.itemId || it.menu_item_id);
+      const qty = Number(it.qty ?? it.quantity ?? 0);
+      if (m && m.is_available && qty > 0) {
+        setCartQty(m.id, qty);
+        added += qty;
+      } else {
+        skipped += 1;
+      }
+    }
+    if (added > 0) {
+      if (order.dining_mode === 'dine_in' || order.dining_mode === 'takeaway') {
+        setDiningMode(order.dining_mode);
+      }
+      showToast(
+        skipped > 0
+          ? `Added ${added} item(s) to cart (${skipped} currently unavailable).`
+          : `Added ${order.order_number} items to cart.`,
+        'success'
+      );
+      if (onOpenCart) onOpenCart();
+    } else {
+      showToast('Items from that order are currently unavailable.', 'error');
+    }
+  };
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      {/* Search directly below header */}
       <div className="relative">
-        <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
           type="search"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search dosa, biryani, coffee..."
-          className="w-full pl-10 pr-4 py-3 rounded-xl bg-zinc-900 border border-zinc-800 text-white placeholder-zinc-400 text-sm focus:outline-none focus:border-red-500"
+          placeholder="Search dosa, biryani, roll, coffee..."
+          className="w-full pl-10 pr-4 py-3 rounded-2xl bg-white border border-slate-200 shadow-sm text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-red-200 focus:border-red-500"
         />
       </div>
 
-      {/* Swiggy-style plated category shelf (horizontal scroll on mobile, grid on desktop) */}
-      <div className="pt-1">
-        <div className="flex items-center justify-between mb-2.5">
-          <h2 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-zinc-400">
-            Browse by category
-          </h2>
+      {/* Clearly grouped categories with realistic plated icons */}
+      <section className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">Categories</h2>
           {selectedCategory !== 'All' && (
             <button
               type="button"
               onClick={() => setSelectedCategory('All')}
-              className="text-xs font-bold text-red-400 hover:text-red-300"
+              className="text-xs font-bold text-red-600 hover:underline"
             >
               Show all
             </button>
           )}
         </div>
         <div
-          className="flex sm:grid sm:grid-cols-5 gap-3 sm:gap-5 overflow-x-auto no-scrollbar py-1.5 -mx-3 px-3 sm:mx-0 sm:px-0"
+          className="flex gap-3.5 overflow-x-auto no-scrollbar pb-1"
           role="tablist"
           aria-label="Filter menu by dish category"
         >
           {categories.map((cat) => {
             const active = selectedCategory === cat;
-            const plateImg = CATEGORY_PLATE_IMAGES[cat];
-            const shortLabel = CATEGORY_SHORT_LABELS[cat] || cat;
+            const img = CATEGORY_PLATE_IMAGES[cat];
+            const label = CATEGORY_SHORT_LABELS[cat] || cat;
             return (
               <button
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                aria-label={cat}
-                aria-pressed={active}
-                className="flex flex-col items-center shrink-0 w-[76px] sm:w-auto py-1 transition active:scale-95 text-center group"
+                className="flex flex-col items-center gap-1.5 shrink-0 group focus:outline-none"
               >
                 <div
-                  className={`relative w-16 h-16 sm:w-20 sm:h-20 flex items-center justify-center rounded-full transition-all duration-200 ${
-                    active ? 'ring-2 ring-red-500 ring-offset-2 ring-offset-[#0b0b0d] scale-105' : 'group-hover:scale-105'
+                  className={`w-16 h-16 sm:w-[70px] sm:h-[70px] rounded-full overflow-hidden flex items-center justify-center transition border-2 ${
+                    active
+                      ? 'bg-red-50 border-red-600 shadow-md'
+                      : 'bg-white border-slate-200 shadow-sm group-hover:border-red-300'
                   }`}
                 >
-                  {plateImg ? (
-                    <img
-                      src={plateImg}
-                      alt={shortLabel}
-                      className="w-full h-full object-contain drop-shadow-[0_8px_14px_rgba(0,0,0,0.7)] pointer-events-none"
-                    />
+                  {img ? (
+                    <img src={img} alt={label} className="w-full h-full object-cover" />
                   ) : (
-                    <div
-                      className={`w-full h-full rounded-full flex items-center justify-center ${
-                        active ? 'bg-red-600 text-white' : 'bg-[#1a1a20] border border-zinc-800 text-zinc-200'
-                      }`}
-                    >
-                      <LayoutGrid className="w-6 h-6 sm:w-7 sm:h-7" />
-                    </div>
+                    <LayoutGrid className={`w-6 h-6 ${active ? 'text-red-600' : 'text-slate-600'}`} />
                   )}
                 </div>
-                <span className={`mt-2 text-xs sm:text-sm font-bold tracking-tight leading-tight ${active ? 'text-white' : 'text-zinc-300'}`}>
-                  {shortLabel}
+                <span className={`text-xs font-bold whitespace-nowrap ${active ? 'text-red-600' : 'text-slate-700'}`}>
+                  {label}
                 </span>
-                <span className={`mt-1 h-1 w-5 rounded-full transition-opacity ${active ? 'bg-red-500 opacity-100' : 'opacity-0'}`} />
               </button>
             );
           })}
         </div>
-      </div>
+      </section>
 
-      {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-          {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="rounded-2xl bg-zinc-900 border border-zinc-800 overflow-hidden animate-pulse">
-              <div className="aspect-[16/10] bg-zinc-800" />
-              <div className="p-3.5 space-y-2">
-                <div className="h-4 bg-zinc-800 rounded w-2/3" />
-                <div className="h-3 bg-zinc-800 rounded w-full" />
-              </div>
+      {/* Real-data-only "Reorder your last order" card (hidden if customer has no past orders) */}
+      {lastOrder && !q && selectedCategory === 'All' && (
+        <section className="bg-white rounded-2xl border border-red-100 shadow-sm p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-50 text-red-700 text-[10px] font-extrabold uppercase tracking-wide whitespace-nowrap">
+                <RotateCcw className="w-3 h-3" /> Reorder your last order
+              </span>
+              <span className="text-[11px] font-semibold text-slate-400">
+                {lastOrder.order_number} • {formatClockTime(lastOrder.created_at)}
+              </span>
             </div>
-          ))}
-        </div>
-      ) : filteredMenu.length === 0 ? (
-        <div className="text-center py-12 px-4 rounded-2xl bg-zinc-900/60 border border-zinc-800">
-          <SearchX className="w-9 h-9 text-zinc-500 mx-auto mb-2.5" />
-          <h3 className="text-base font-bold text-white">No menu items match your search</h3>
+            <p className="text-sm font-extrabold text-slate-900 truncate">
+              {(lastOrder.items || []).map((i) => `${i.qty} × ${i.name}`).join(', ')}
+            </p>
+            <p className="text-xs text-slate-500">
+              {formatRupees(lastOrder.total)} • {lastOrder.dining_mode === 'takeaway' ? 'Takeaway' : 'Dine-in'}
+            </p>
+          </div>
           <button
             type="button"
-            onClick={() => {
-              setSearchQuery('');
-              setSelectedCategory('All');
-            }}
-            className="mt-3.5 min-h-[44px] px-5 py-2.5 rounded-xl bg-red-600 text-white text-sm font-bold"
+            disabled={cStatus !== 'open'}
+            onClick={() => handleReorder(lastOrder)}
+            className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:bg-slate-300 text-white text-xs font-extrabold whitespace-nowrap shrink-0 shadow-sm transition"
           >
-            Show full menu
+            Reorder • {formatRupees(lastOrder.total)}
           </button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
-          {filteredMenu.map((item, idx) => {
-            const qty = cart[item.id] || 0;
-            const disabled = !item.is_available || cStatus !== 'open';
-            return (
-              <article
-                key={item.id}
-                className={`rounded-2xl bg-[#15151a] border border-zinc-800/90 overflow-hidden flex flex-col shadow-lg ${
-                  !item.is_available ? 'opacity-70' : ''
-                }`}
-              >
-                <div className="relative aspect-[16/10] bg-zinc-900 overflow-hidden">
-                  <img
-                    src={item.image_url}
-                    alt={item.name}
-                    loading={idx >= 2 ? 'lazy' : undefined}
-                    className={`w-full h-full object-cover ${!item.is_available ? 'grayscale' : ''}`}
-                  />
-                  <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-black/75 text-zinc-200 backdrop-blur">
-                    {item.category}
-                  </span>
-                  <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-black/80 text-zinc-200 backdrop-blur">
-                    <Clock className="w-3 h-3 text-red-400" />~{item.prep_minutes || 6} min
-                  </span>
-                  {!item.is_available && (
-                    <div className="absolute inset-0 bg-black/55 flex items-center justify-center">
-                      <span className="px-3 py-1 rounded-full bg-red-600 text-white text-xs font-extrabold uppercase tracking-wide">
-                        Unavailable
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="p-3.5 flex-1 flex flex-col justify-between gap-3">
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-sm sm:text-base font-extrabold text-white leading-snug">{item.name}</h3>
-                      <span className="text-sm sm:text-base font-black text-white shrink-0">{formatRupees(item.price)}</span>
-                    </div>
-                    <p className="text-xs text-zinc-400 mt-1 line-clamp-2">{item.description}</p>
-                  </div>
-
-                  {qty === 0 ? (
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => setCartQty(item.id, 1)}
-                      className="w-full min-h-[42px] py-2 rounded-xl bg-red-600 hover:bg-red-500 disabled:bg-zinc-800 disabled:text-zinc-500 text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition"
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>{!item.is_available ? 'Sold out' : cStatus === 'closed' ? 'Closed' : cStatus === 'paused' ? 'Paused' : 'Add to cart'}</span>
-                    </button>
-                  ) : (
-                    <div className="flex items-center justify-between bg-zinc-900 border border-red-600/60 rounded-xl p-1">
-                      <button
-                        type="button"
-                        onClick={() => setCartQty(item.id, -1)}
-                        className="w-9 h-9 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white flex items-center justify-center"
-                        aria-label={`Decrease ${item.name}`}
-                      >
-                        <Minus className="w-4 h-4" />
-                      </button>
-                      <span className="text-sm font-black text-white">{qty}</span>
-                      <button
-                        type="button"
-                        onClick={() => setCartQty(item.id, 1)}
-                        disabled={cStatus !== 'open'}
-                        className="w-9 h-9 rounded-lg bg-red-600 hover:bg-red-500 disabled:bg-zinc-700 text-white flex items-center justify-center"
-                        aria-label={`Increase ${item.name}`}
-                      >
-                        <Plus className="w-4 h-4" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </article>
-            );
-          })}
-        </div>
+        </section>
       )}
+
+      {/* Menu Grid */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm sm:text-base font-extrabold text-slate-900">
+            {selectedCategory === 'All' ? 'Freshly made today' : selectedCategory}{' '}
+            <span className="text-slate-400 font-semibold">({filteredMenu.length})</span>
+          </h2>
+        </div>
+
+        {loading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {[1, 2, 3, 4].map((n) => (
+              <div key={n} className="bg-white rounded-2xl border border-slate-200 p-3.5 flex gap-3 animate-pulse">
+                <div className="w-24 h-24 rounded-2xl bg-slate-200 shrink-0" />
+                <div className="flex-1 space-y-2 py-1">
+                  <div className="h-4 bg-slate-200 rounded w-3/4" />
+                  <div className="h-3 bg-slate-100 rounded w-full" />
+                  <div className="h-6 bg-slate-200 rounded w-1/3 mt-3" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : filteredMenu.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2">
+            <SearchX className="w-8 h-8 text-slate-400 mx-auto" />
+            <h3 className="text-base font-bold text-slate-900">No menu items match your search</h3>
+            <p className="text-xs text-slate-500">Try a different keyword or clear the category filter.</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {filteredMenu.map((item) => {
+              const qty = cart[item.id] || 0;
+              const disabledAdd = !item.is_available || cStatus !== 'open';
+              return (
+                <article
+                  key={item.id}
+                  className={`bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5 flex gap-3 ${
+                    !item.is_available ? 'opacity-65' : 'hover:shadow-md transition'
+                  }`}
+                >
+                  <img
+                    src={item.image_url || '/images/samosa-plate.jpg'}
+                    alt={item.name}
+                    className="w-24 h-24 rounded-2xl object-cover shrink-0 border border-slate-200"
+                  />
+                  <div className="flex-1 min-w-0 flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="text-sm font-extrabold text-slate-900 leading-snug">{item.name}</h3>
+                        <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-slate-500 whitespace-nowrap shrink-0">
+                          <Clock className="w-3 h-3" /> {item.prep_minutes || 8}m
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">{item.description}</p>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 mt-2.5">
+                      <div className="min-w-0">
+                        <span className="text-base font-black text-slate-900 tabular-nums">
+                          {formatRupees(item.price)}
+                        </span>
+                        {!item.is_available ? (
+                          <span className="block text-[10px] font-bold text-red-600">Sold out</span>
+                        ) : diningMode === 'takeaway' && Number(item.packaging_charge || 0) > 0 ? (
+                          <span className="block text-[10px] text-slate-400">
+                            +{formatRupees(item.packaging_charge)} pkg
+                          </span>
+                        ) : null}
+                      </div>
+
+                      {!item.is_available ? (
+                        <span className="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-[11px] font-bold whitespace-nowrap shrink-0">
+                          Unavailable
+                        </span>
+                      ) : qty === 0 ? (
+                        <button
+                          type="button"
+                          disabled={disabledAdd}
+                          onClick={() => setCartQty(item.id, 1)}
+                          className="px-4 py-1.5 rounded-xl bg-red-50 hover:bg-red-600 disabled:opacity-50 text-red-700 hover:text-white border border-red-200 font-extrabold text-xs whitespace-nowrap shrink-0 transition"
+                        >
+                          + Add
+                        </button>
+                      ) : (
+                        <div className="flex items-center gap-1.5 bg-red-600 text-white rounded-xl px-1.5 py-1 shadow-sm shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setCartQty(item.id, -1)}
+                            aria-label={`Remove one ${item.name}`}
+                            className="w-6 h-6 rounded-lg hover:bg-white/20 flex items-center justify-center"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+                          <span className="text-xs font-black min-w-[16px] text-center tabular-nums">{qty}</span>
+                          <button
+                            type="button"
+                            disabled={cStatus !== 'open'}
+                            onClick={() => setCartQty(item.id, 1)}
+                            aria-label={`Add one more ${item.name}`}
+                            className="w-6 h-6 rounded-lg hover:bg-white/20 disabled:opacity-50 flex items-center justify-center"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

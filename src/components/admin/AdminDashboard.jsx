@@ -386,14 +386,14 @@ export default function AdminDashboard() {
   return (
     <div className="flex-1 bg-slate-50 text-slate-900 pb-16">
       <header className="sticky top-0 z-30 bg-white border-b border-slate-200">
-        <div className="max-w-6xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+        <div className="max-w-6xl mx-auto px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <DoodLogo className="w-8 h-8" />
             <div className="leading-none">
               <div className="flex items-center gap-2">
                 <span className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">Dood Admin</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300">
-                  App-Wide
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-900 text-white whitespace-nowrap shrink-0">
+                  <ShieldCheck className="w-2.5 h-2.5" /> Private
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 hidden sm:block">
@@ -554,7 +554,7 @@ export default function AdminDashboard() {
                         {o.source === 'sample' ? 'Sample' : 'Current Data'}
                       </span>
                     </div>
-                    <span className="text-base font-extrabold text-slate-900">{formatRupees(o.total)}</span>
+                    
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-200/80">
@@ -570,22 +570,44 @@ export default function AdminDashboard() {
                     </div>
                   </div>
 
-                  <div className="text-xs space-y-1">
-                    {o.items.map((it, idx) => (
-                      <div key={`${o.id}-it-${idx}`} className="flex items-center justify-between text-slate-700">
-                        <span>
-                          {it.quantity} × {it.name}{' '}
-                          <span className="text-slate-400">(@ {formatRupees(it.unit_price)})</span>
-                        </span>
-                        <span className="font-semibold">{formatRupees(it.line_total)}</span>
-                      </div>
-                    ))}
-                    <div className="pt-1.5 mt-1.5 border-t border-slate-200 text-[11px] text-slate-500">
-                      <span>
-                        Subtotal {formatRupees(o.subtotal)} · Packaging {formatRupees(o.packaging_fee)} · Platform{' '}
-                        {formatRupees(o.platform_fee)}
-                      </span>
+                  <div className="rounded-xl border border-slate-200 overflow-hidden text-xs">
+                    <div className="bg-slate-50 px-3.5 py-2 border-b border-slate-200 flex justify-between text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                      <span>Item</span>
+                      <span>Amount</span>
                     </div>
+                    <div className="divide-y divide-slate-100 bg-white">
+                      {o.items.map((it, idx) => (
+                        <div key={`${o.id}-it-${idx}`} className="px-3.5 py-2 flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="font-bold text-slate-900">{it.quantity} × {it.name}</span>
+                            <span className="text-slate-400 ml-1.5 whitespace-nowrap">{formatRupees(it.unit_price)} each</span>
+                          </div>
+                          <span className="font-bold text-slate-900 tabular-nums shrink-0">{formatRupees(it.line_total)}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="bg-slate-50/70 border-t border-slate-200 px-3.5 py-2.5 space-y-1.5 tabular-nums">
+                      <div className="flex justify-between text-slate-600">
+                        <span>Item subtotal</span>
+                        <span className="font-semibold text-slate-800">{formatRupees(o.subtotal)}</span>
+                      </div>
+                      {o.dining_mode === 'Takeaway' && (
+                        <div className="flex justify-between text-slate-600">
+                          <span>Takeaway packaging</span>
+                          <span className="font-semibold text-slate-800">{formatRupees(o.packaging_fee)}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between text-slate-600">
+                        <span>Platform fee</span>
+                        <span className="font-semibold text-slate-800">{formatRupees(o.platform_fee)}</span>
+                      </div>
+                      <div className="pt-2 mt-1 border-t border-dashed border-slate-300 flex items-center justify-between text-sm">
+                        <span className="font-black text-slate-900">Total Bill</span>
+                        <span className="font-black text-red-600 text-base">{formatRupees(o.total)}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-xs">
                     <div className="mt-2 pt-2 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
                       <div className="bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-200/80">
                         <p className="font-bold text-slate-500 uppercase text-[10px]">Ordered at</p>

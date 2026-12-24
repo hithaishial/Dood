@@ -1,13 +1,18 @@
 import { jsonResponse } from '@/lib/server/http';
-import { getPublicState } from '@/lib/server/store';
+import { getFullState } from '@/lib/server/store';
 
 export const dynamic = 'force-dynamic';
 
+// Public state endpoint: returns canteen status/settings and public menu ONLY.
+// Never exposes customer profiles, phone numbers, or order records.
 export async function GET() {
   try {
-    // Public endpoint intentionally returns only menu and canteen status.
-    // Customer, owner, and admin order data use their protected endpoints.
-    return jsonResponse(await getPublicState());
+    const state = await getFullState();
+    return jsonResponse({
+      settings: state.settings,
+      menu: state.menu,
+      storageMode: state.storageMode
+    });
   } catch (err) {
     return jsonResponse({ error: err.message || 'Could not load canteen data.' }, err.statusCode || 500);
   }

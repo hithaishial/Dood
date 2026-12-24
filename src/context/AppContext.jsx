@@ -1,7 +1,6 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { usePathname } from 'next/navigation';
 import { apiRequest } from '@/lib/client/api';
 import { LOCAL_ORDERS_KEY, PLATFORM_FEE } from '@/lib/client/constants';
 import { generateClientRequestId, getCanteenStatus } from '@/lib/client/format';
@@ -46,7 +45,6 @@ function playNewOrderChime() {
 }
 
 export function AppProvider({ children }) {
-  const pathname = usePathname();
   const [settings, setSettings] = useState({
     canteen_name: 'Dood',
     accepting_orders: true,
@@ -96,19 +94,31 @@ export function AppProvider({ children }) {
   }, []);
 
   const loadState = useCallback(async (silent = false) => {
-    if (pathname.startsWith('/admin')) return;
+    if (typeof window === 'undefined') return;
+    const path = window.location.pathname || '/';
+    // Admin dashboard fetches exclusively via /api/admin/auth and /api/admin/overview
+    if (path.startsWith('/admin')) {
+      if (!silent) setLoading(false);
+      return;
+    }
+
+    const isOwnerRoute = path.startsWith('/owner');
     if (!silent) setLoading(true);
     try {
-      const isOwnerArea = pathname.startsWith('/owner');
-      const endpoint = isOwnerArea ? '/api/owner/state' : '/api/customer/state';
+      const endpoint = isOwnerRoute ? '/api/owner/state' : '/api/customer/state';
       const data = await apiRequest(endpoint, { method: 'GET' });
       const nextOrders = data.orders || [];
       setSettings(data.settings || { canteen_name: 'Dood', accepting_orders: true, canteen_status: 'open', platform_fee: PLATFORM_FEE });
       setMenu(data.menu || []);
       setOrders(nextOrders);
-      setCustomer(data.customer || null);
-      setOwnerAuthenticated(Boolean(data.ownerAuthenticated));
-      setOtpConfigured(Boolean(data.otpConfigured));
+      if (isOwnerRoute) {
+        setOwnerAuthenticated(true);
+        setCustomer(null);
+      } else {
+        setCustomer(data.customer || null);
+        setOwnerAuthenticated(false);
+        setOtpConfigured(Boolean(data.otpConfigured));
+      }
       setErrorBanner('');
 
       // Owner new-order chime
@@ -124,11 +134,10 @@ export function AppProvider({ children }) {
         }
       }
     } catch (err) {
-      if (pathname.startsWith('/owner') && err.status === 401) {
+      if (isOwnerRoute && err.status === 401) {
         setOwnerAuthenticated(false);
-        setMenu([]);
         setOrders([]);
-        setSettings({ canteen_name: 'Dood', accepting_orders: true, canteen_status: 'open', platform_fee: PLATFORM_FEE });
+        setMenu([]);
         setErrorBanner('');
       } else if (!silent) {
         setErrorBanner(err.message || 'Could not load canteen data.');
@@ -136,7 +145,7 @@ export function AppProvider({ children }) {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [ownerSoundEnabled, pathname]);
+  }, [ownerSoundEnabled]);
 
   useEffect(() => {
     setMyOrderIds(loadSavedOrderIds());

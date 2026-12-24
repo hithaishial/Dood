@@ -1,7 +1,7 @@
-import { headers } from 'next/headers';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { getSessionRoleFromCookieStore } from '@/lib/server/auth';
 import AdminDashboard from '@/components/admin/AdminDashboard';
-import { getAuthenticatedRole } from '@/lib/server/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,7 +10,7 @@ export const metadata = {
 };
 
 export default function AdminPage() {
-  const role = getAuthenticatedRole({ headers: headers() });
+  const role = getSessionRoleFromCookieStore(cookies());
   if (role === 'customer') redirect('/customer');
   if (role === 'owner') redirect('/owner');
   return <AdminDashboard />;

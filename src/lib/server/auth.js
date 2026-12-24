@@ -143,23 +143,6 @@ export function isAdminAuthenticated(request) {
   }
 }
 
-// Used by server-rendered pages for role-based redirects. Every API handler
-// still checks its own session before returning protected data.
-export function getAuthenticatedRole(request) {
-  try {
-    const cookies = parseCookies(request);
-    const admin = verifySignedToken(cookies[ADMIN_COOKIE_NAME]);
-    if (admin && admin.role === 'admin') return 'admin';
-
-    const owner = verifySignedToken(cookies[OWNER_COOKIE_NAME]);
-    if (owner && owner.role === 'owner') return 'owner';
-
-    const customer = verifySignedToken(cookies[CUSTOMER_COOKIE_NAME]);
-    if (customer && customer.role === 'customer' && customer.sub) return 'customer';
-  } catch {}
-  return null;
-}
-
 export function verifyAdminPasscode(input) {
   if (typeof input !== 'string') return false;
   const expected = getAdminPasscode();
@@ -326,4 +309,33 @@ export async function sendSmsOtp({ phone, otp }) {
     new Error('SMS OTP provider is not configured on the server.'),
     { statusCode: 503 }
   );
+}
+
+// --- Server Component & Role Isolation Helpers ---
+export function getSessionRoleFromCookieStore(cookieStore) {
+  if (!cookieStore) return null;
+  try {
+    const adminCookie = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
+    const adminPayload = verifySignedToken(adminCookie);
+    if (adminPayload && adminPayload.role === 'admin') return 'admin';
+  } catch {}
+  try {
+    const ownerCookie = cookieStore.get(OWNER_COOKIE_NAME)?.value;
+    const ownerPayload = verifySignedToken(ownerCookie);
+    if (ownerPayload && ownerPayload.role === 'owner') return 'owner';
+  } catch {}
+  try {
+    const custCookie = cookieStore.get(CUSTOMER_COOKIE_NAME)?.value;
+    const custPayload = verifySignedToken(custCookie);
+    if (custPayload && custPayload.role === 'customer' && custPayload.sub) return 'customer';
+  } catch {}
+  return null;
+}
+
+export function buildClearOtherRoleCookies(keepRole) {
+  const cookies = [];
+  if (keepRole !== 'customer') cookies.push(buildClearCustomerCookie());
+  if (keepRole !== 'owner') cookies.push(buildClearCookie());
+  if (keepRole !== 'admin') cookies.push(buildClearAdminCookie());
+  return cookies;
 }

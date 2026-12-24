@@ -5,7 +5,8 @@ import {
   getCustomerById,
   findCustomerByPhone,
   createCustomerViaOtp,
-  updateCustomerProfile
+  updateCustomerProfile,
+  getActiveStaffRoleByPhone
 } from '@/lib/server/store';
 import {
   OTP_RESEND_COOLDOWN_MS,
@@ -13,12 +14,17 @@ import {
   createCustomerSessionToken,
   buildCustomerSessionCookie,
   buildClearCustomerCookie,
+  createSessionToken,
+  buildSessionCookie,
+  createAdminSessionToken,
+  buildAdminSessionCookie,
   generateOtpCode,
   createOtpChallengeToken,
   getOtpChallengeFromReq,
   verifyOtpCode,
   buildOtpChallengeCookie,
   buildClearOtpChallengeCookie,
+  buildClearOtherRoleCookies,
   isSmsProviderConfigured,
   sendSmsOtp
 } from '@/lib/server/auth';
@@ -41,12 +47,21 @@ export async function POST(request) {
     const action = body.action;
 
     if (action === 'send_otp') {
+      // Fail closed in production when no real SMS provider (Twilio/MSG91) is configured.
+      if (!isSmsProviderConfigured() && process.env.NODE_ENV === 'production') {
+        return jsonResponse(
+          { error: 'SMS OTP verification is not configured on the server yet. Please try again later.' },
+          503
+        );
+      }
+
       const mode = body.mode === 'signup' ? 'signup' : 'signin';
       const cleanPhone = normalizePhone(body.phone);
       if (cleanPhone.length < 10 || cleanPhone.length > 15) {
         return jsonResponse({ error: 'Please enter a valid 10-digit phone number.' }, 400);
       }
 
+      // Never query staff_accounts or reveal role/registration status before OTP verification.
       let cleanName = '';
       let cleanEmail = '';
       if (mode === 'signup') {
@@ -57,16 +72,6 @@ export async function POST(request) {
         });
         cleanName = validated.cleanName;
         cleanEmail = validated.cleanEmail;
-
-        const existing = await findCustomerByPhone(cleanPhone);
-        if (existing) {
-          return jsonResponse({ error: 'This phone number is already registered. Please sign in with OTP.' }, 409);
-        }
-      } else {
-        const existing = await findCustomerByPhone(cleanPhone);
-        if (!existing) {
-          return jsonResponse({ error: 'No account found for this phone number. Please create an account first.' }, 404);
-        }
       }
 
       const prevChallenge = getOtpChallengeFromReq(request);
@@ -92,14 +97,30 @@ export async function POST(request) {
       if (isSmsProviderConfigured()) {
         const smsResult = await sendSmsOtp({ phone: cleanPhone, otp });
         return jsonResponse(
-          { ok: true, phone: cleanPhone, mode, expiresInSeconds: 300, delivery: smsResult.channel, demoMode: false },
+          {
+            ok: true,
+            phone: cleanPhone,
+            mode,
+            expiresInSeconds: 300,
+            delivery: smsResult.channel,
+            demoMode: false
+          },
           200,
           [buildOtpChallengeCookie(challengeToken)]
         );
       }
 
+      // Demo OTP is strictly restricted to non-production local development.
       return jsonResponse(
-        { ok: true, phone: cleanPhone, mode, expiresInSeconds: 300, delivery: 'demo_otp', demoMode: true, demoOtp: otp },
+        {
+          ok: true,
+          phone: cleanPhone,
+          mode,
+          expiresInSeconds: 300,
+          delivery: 'demo_otp',
+          demoMode: true,
+          demoOtp: otp
+        },
         200,
         [buildOtpChallengeCookie(challengeToken)]
       );
@@ -115,19 +136,74 @@ export async function POST(request) {
         return jsonResponse({ error: 'Incorrect OTP. Please check the 6-digit code and try again.' }, 401);
       }
 
-      const customer = challenge.mode === 'signup'
-        ? await createCustomerViaOtp({ name: challenge.name, email: challenge.email, phone: challenge.phone })
-        : await findCustomerByPhone(challenge.phone);
+      // Role is assigned strictly server-side from the verified phone number.
+      // Any role value supplied by the client is ignored.
+      const verifiedPhone = normalizePhone(challenge.phone);
+      const staffRecord = await getActiveStaffRoleByPhone(verifiedPhone);
 
-      if (!customer) {
-        return jsonResponse({ error: 'Account not found. Please create an account first.' }, 404);
+      if (staffRecord && staffRecord.role === 'admin') {
+        const adminToken = createAdminSessionToken();
+        return jsonResponse(
+          { role: 'admin', redirectTo: '/admin' },
+          200,
+          [
+            buildAdminSessionCookie(adminToken),
+            buildClearOtpChallengeCookie(),
+            ...buildClearOtherRoleCookies('admin')
+          ]
+        );
+      }
+
+      if (staffRecord && staffRecord.role === 'owner') {
+        const ownerToken = createSessionToken();
+        return jsonResponse(
+          { role: 'owner', redirectTo: '/owner' },
+          200,
+          [
+            buildSessionCookie(ownerToken),
+            buildClearOtpChallengeCookie(),
+            ...buildClearOtherRoleCookies('owner')
+          ]
+        );
+      }
+
+      // Any other verified phone number receives a customer session only.
+      let customer = await findCustomerByPhone(verifiedPhone);
+      if (challenge.mode === 'signup') {
+        if (customer) {
+          const sessionToken = createCustomerSessionToken(customer.id);
+          return jsonResponse(
+            { role: 'customer', redirectTo: '/customer', customer },
+            200,
+            [
+              buildCustomerSessionCookie(sessionToken),
+              buildClearOtpChallengeCookie(),
+              ...buildClearOtherRoleCookies('customer')
+            ]
+          );
+        }
+        customer = await createCustomerViaOtp({
+          name: challenge.name,
+          email: challenge.email,
+          phone: verifiedPhone
+        });
+      } else if (!customer) {
+        return jsonResponse(
+          { error: 'No customer account found for this phone number. Please create an account.' },
+          404,
+          [buildClearOtpChallengeCookie()]
+        );
       }
 
       const sessionToken = createCustomerSessionToken(customer.id);
       return jsonResponse(
-        { customer },
+        { role: 'customer', redirectTo: '/customer', customer },
         challenge.mode === 'signup' ? 201 : 200,
-        [buildCustomerSessionCookie(sessionToken), buildClearOtpChallengeCookie()]
+        [
+          buildCustomerSessionCookie(sessionToken),
+          buildClearOtpChallengeCookie(),
+          ...buildClearOtherRoleCookies('customer')
+        ]
       );
     }
 

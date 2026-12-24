@@ -4,7 +4,8 @@ import {
   verifyAdminPasscode,
   createAdminSessionToken,
   buildAdminSessionCookie,
-  buildClearAdminCookie
+  buildClearAdminCookie,
+  buildClearOtherRoleCookies
 } from '@/lib/server/auth';
 
 export const dynamic = 'force-dynamic';
@@ -23,7 +24,7 @@ export async function POST(request) {
     return jsonResponse(
       { adminAuthenticated: true, message: 'Signed in to Admin Dashboard.' },
       200,
-      [buildAdminSessionCookie(token)]
+      [buildAdminSessionCookie(token), ...buildClearOtherRoleCookies('admin')]
     );
   } catch (err) {
     return jsonResponse({ error: err.message || 'Authentication error.' }, err.statusCode || 500);
@@ -34,6 +35,7 @@ export async function DELETE() {
   return jsonResponse(
     { adminAuthenticated: false, message: 'Signed out of Admin Dashboard.' },
     200,
-    [buildClearAdminCookie()]
+    [buildClearAdminCookie,
+  buildClearOtherRoleCookies()]
   );
 }

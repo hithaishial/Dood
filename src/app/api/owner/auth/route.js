@@ -4,7 +4,8 @@ import {
   verifyPasscode,
   createSessionToken,
   buildSessionCookie,
-  buildClearCookie
+  buildClearCookie,
+  buildClearOtherRoleCookies
 } from '@/lib/server/auth';
 
 export const dynamic = 'force-dynamic';
@@ -23,7 +24,7 @@ export async function POST(request) {
     return jsonResponse(
       { ownerAuthenticated: true, message: 'Signed in to Owner Dashboard.' },
       200,
-      [buildSessionCookie(token)]
+      [buildSessionCookie(token), ...buildClearOtherRoleCookies('owner')]
     );
   } catch (err) {
     return jsonResponse({ error: err.message || 'Authentication error.' }, err.statusCode || 500);
@@ -34,6 +35,7 @@ export async function DELETE() {
   return jsonResponse(
     { ownerAuthenticated: false, message: 'Signed out of Owner Dashboard.' },
     200,
-    [buildClearCookie()]
+    [buildClearCookie,
+  buildClearOtherRoleCookies()]
   );
 }

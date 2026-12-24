@@ -2,7 +2,7 @@
   "name": "dood",
   "version": "2.0.0",
   "private": true,
-  "description": "Dood — Food, minus the queue. Next.js App Router ordering, owner, and admin app.",
+  "description": "Dood \u2014 Food, minus the queue. Next.js App Router ordering, owner, and admin app.",
   "engines": {
     "node": ">=18.17.0"
   },
@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "lucide-react": "^0.460.0",
-    "next": "14.2.25",
+    "next": "14.2.35",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
