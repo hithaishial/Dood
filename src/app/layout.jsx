@@ -1,6 +1,5 @@
 import './globals.css';
 import { AppProvider } from '@/context/AppContext';
-import LaunchSplash from '@/components/LaunchSplash';
 import ToastContainer from '@/components/ToastContainer';
 
 export const metadata = {
@@ -29,7 +28,6 @@ export default function RootLayout({ children }) {
     <html lang="en">
       <body className="min-h-screen flex flex-col bg-slate-50 text-slate-900 antialiased overflow-x-hidden">
         <AppProvider>
-          <LaunchSplash />
           <div className="flex-1 flex flex-col">{children}</div>
           <ToastContainer />
         </AppProvider>

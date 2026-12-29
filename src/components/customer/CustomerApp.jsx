@@ -32,6 +32,7 @@ export default function CustomerApp() {
     setDiningMode,
     computeCartTotals,
     errorBanner,
+    loading,
     loadState,
     submitting,
     isInstalled,
@@ -70,6 +71,14 @@ export default function CustomerApp() {
     }, 4000);
     return () => clearInterval(id);
   }, [customer, tab, profileOpen, needsProfileCompletion, submitting, loadState]);
+
+  if (loading && !customer) {
+    return (
+      <div className="flex-1 min-h-screen bg-slate-50 flex items-center justify-center" aria-busy="true">
+        <div className="w-6 h-6 rounded-full border-2 border-slate-200 border-t-red-600 animate-spin" />
+      </div>
+    );
+  }
 
   if (!customer) {
     return <CustomerAuthScreen />;

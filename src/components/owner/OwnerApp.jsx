@@ -51,6 +51,14 @@ export default function OwnerApp() {
     return () => clearInterval(id);
   }, [ownerAuthenticated, submitting, loadState]);
 
+  if (loading && !ownerAuthenticated) {
+    return (
+      <div className="flex-1 min-h-screen bg-slate-50 flex items-center justify-center" aria-busy="true">
+        <div className="w-6 h-6 rounded-full border-2 border-slate-200 border-t-red-600 animate-spin" />
+      </div>
+    );
+  }
+
   if (!ownerAuthenticated) {
     return <OwnerLoginScreen />;
   }
