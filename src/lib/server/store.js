@@ -9,6 +9,7 @@ import { createSeedData } from './seed';
 
 const LOCAL_DATA_PATH = path.join(process.cwd(), '.local-demo-data.json');
 export const PLATFORM_FEE = 2;
+const TAKEAWAY_PACKAGING_FEE = 5;
 
 function useSupabase() {
   return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -386,7 +387,7 @@ export async function createOrder({ customerId, customerName, customerPhone, din
       );
     }
     const unitPrice = Number(menuItem.price);
-    const packagingCharge = Number(menuItem.packaging_charge || 0);
+    const packagingCharge = TAKEAWAY_PACKAGING_FEE;
     subtotal += unitPrice * qty;
     if (diningMode === 'takeaway') packagingTotal += packagingCharge * qty;
     normalizedItems.push({ itemId: menuItem.id, name: menuItem.name, qty, unitPrice, packagingCharge });
@@ -487,7 +488,7 @@ export async function updateOrder({ orderId, action, items, isOwner, customerId 
         throw Object.assign(new Error(`${menuItem.name} is currently unavailable. Please remove it to save your edit.`), { statusCode: 409 });
       }
       const unitPrice = Number(menuItem.price);
-      const packagingCharge = Number(menuItem.packaging_charge || 0);
+      const packagingCharge = TAKEAWAY_PACKAGING_FEE;
       subtotal += unitPrice * qty;
       if (order.dining_mode === 'takeaway') packagingTotal += packagingCharge * qty;
       normalizedItems.push({ itemId: menuItem.id, name: menuItem.name, qty, unitPrice, packagingCharge });

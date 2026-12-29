@@ -12,7 +12,6 @@ export default function MenuItemModal({ item, onClose }) {
   const [category, setCategory] = useState(item?.category || 'Quick Snacks');
   const [description, setDescription] = useState(item?.description || '');
   const [price, setPrice] = useState(item?.price ?? 50);
-  const [packagingCharge, setPackagingCharge] = useState(item?.packaging_charge ?? 5);
   const [prepMinutes, setPrepMinutes] = useState(item?.prep_minutes ?? 8);
   const [isAvailable, setIsAvailable] = useState(item ? item.is_available !== false : true);
 
@@ -25,7 +24,7 @@ export default function MenuItemModal({ item, onClose }) {
         category,
         description: description.trim(),
         price: Number(price),
-        packaging_charge: Number(packagingCharge),
+        packaging_charge: 5,
         prep_minutes: Number(prepMinutes),
         is_available: isAvailable
       },
@@ -94,15 +93,10 @@ export default function MenuItemModal({ item, onClose }) {
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Packaging (₹)</label>
-              <input
-                type="number"
-                min={0}
-                required
-                value={packagingCharge}
-                onChange={(e) => setPackagingCharge(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300"
-              />
+              <label className="block text-xs font-bold text-slate-700 mb-1">Takeaway pkg</label>
+              <div className="w-full px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 text-xs font-semibold">
+                Flat ₹5 / item
+              </div>
             </div>
           </div>
           <div>

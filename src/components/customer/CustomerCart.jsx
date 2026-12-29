@@ -2,7 +2,8 @@
 
 import { ArrowLeft, Banknote, CheckCircle, Minus, Plus, ShoppingBag, Smartphone } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
-import { formatPackagingBreakdown, formatRupees, getCanteenStatus } from '@/lib/client/format';
+import { TAKEAWAY_PACKAGING_FEE } from '@/lib/client/constants';
+import { formatRupees, getCanteenStatus } from '@/lib/client/format';
 
 export default function CustomerCart({ onBackToMenu, onOrderPlaced }) {
   const {
@@ -72,7 +73,7 @@ export default function CustomerCart({ onBackToMenu, onOrderPlaced }) {
                 : 'border-slate-200 text-slate-600 hover:bg-slate-50'
             }`}
           >
-            Dine-in (₹0 pkg)
+            Dine-in
           </button>
           <button
             type="button"
@@ -102,8 +103,8 @@ export default function CustomerCart({ onBackToMenu, onOrderPlaced }) {
                 <p className="text-sm font-bold text-slate-900 truncate">{li.name}</p>
                 <p className="text-[11px] text-slate-500">
                   {formatRupees(li.price)} each
-                  {diningMode === 'takeaway' && Number(li.packaging_charge || 0) > 0
-                    ? ` • +${formatRupees(li.packaging_charge)} pkg`
+                  {diningMode === 'takeaway'
+                    ? ` • +${formatRupees(TAKEAWAY_PACKAGING_FEE)} pkg`
                     : ''}
                 </p>
                 {!li.is_available && (
@@ -201,12 +202,7 @@ export default function CustomerCart({ onBackToMenu, onOrderPlaced }) {
         </div>
         {diningMode === 'takeaway' && (
           <div className="flex justify-between text-slate-600">
-            <span className="pr-2">
-              Takeaway packaging{' '}
-              {cartInfo.lineItems.length > 0 && (
-                <span className="text-[11px] text-slate-400">({formatPackagingBreakdown(cartInfo.lineItems)})</span>
-              )}
-            </span>
+            <span>Takeaway packaging</span>
             <span className="font-semibold text-slate-900 shrink-0">{formatRupees(cartInfo.packagingTotal)}</span>
           </div>
         )}

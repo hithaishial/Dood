@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { apiRequest } from '@/lib/client/api';
-import { LOCAL_CART_KEY, LOCAL_ORDERS_KEY, PLATFORM_FEE, SESSION_TAB_KEY } from '@/lib/client/constants';
+import { LOCAL_CART_KEY, LOCAL_ORDERS_KEY, PLATFORM_FEE, SESSION_TAB_KEY, TAKEAWAY_PACKAGING_FEE } from '@/lib/client/constants';
 import { generateClientRequestId, getCanteenStatus } from '@/lib/client/format';
 
 const AppContext = createContext(null);
@@ -264,7 +264,7 @@ export function AppProvider({ children }) {
       const item = menuById.get(itemId);
       if (!item || qty <= 0) continue;
       const lineSub = Number(item.price) * qty;
-      const pkgCharge = Number(item.packaging_charge || 0);
+      const pkgCharge = TAKEAWAY_PACKAGING_FEE;
       const linePkg = diningMode === 'takeaway' ? pkgCharge * qty : 0;
       subtotal += lineSub;
       packagingTotal += linePkg;

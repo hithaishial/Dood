@@ -1,4 +1,5 @@
 export const PLATFORM_FEE = 2;
+export const TAKEAWAY_PACKAGING_FEE = 5;
 
 export const MENU_CATEGORIES = [
   'Breakfast & Tiffin',

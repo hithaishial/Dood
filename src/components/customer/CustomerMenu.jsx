@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Clock, LayoutGrid, Minus, Plus, RotateCcw, Search, SearchX } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
-import { CATEGORY_PLATE_IMAGES, CATEGORY_SHORT_LABELS } from '@/lib/client/constants';
+import { CATEGORY_PLATE_IMAGES, CATEGORY_SHORT_LABELS, TAKEAWAY_PACKAGING_FEE } from '@/lib/client/constants';
 import { formatClockTime, formatRupees, getCanteenStatus } from '@/lib/client/format';
 
 export default function CustomerMenu({ onOpenCart }) {
@@ -241,9 +241,9 @@ export default function CustomerMenu({ onOpenCart }) {
                         </span>
                         {!item.is_available ? (
                           <span className="block text-[10px] font-bold text-red-600">Sold out</span>
-                        ) : diningMode === 'takeaway' && Number(item.packaging_charge || 0) > 0 ? (
+                        ) : diningMode === 'takeaway' && true ? (
                           <span className="block text-[10px] text-slate-400">
-                            +{formatRupees(item.packaging_charge)} pkg
+                            +{formatRupees(TAKEAWAY_PACKAGING_FEE)} pkg
                           </span>
                         ) : null}
                       </div>

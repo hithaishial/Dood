@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  BarChart3,
   Bell,
   CheckCircle2,
   ClipboardList,
@@ -21,6 +22,7 @@ import { formatClockTime, formatRupees, getCanteenStatus, isToday, timeAgo } fro
 import OwnerLoginScreen from './OwnerLoginScreen';
 import OwnerMenuTab from './OwnerMenuTab';
 import OwnerOrdersTab from './OwnerOrdersTab';
+import OwnerReportsTab from './OwnerReportsTab';
 
 export default function OwnerApp() {
   const {
@@ -39,7 +41,7 @@ export default function OwnerApp() {
     ownerSignOut
   } = useApp();
 
-  const [tab, setTab] = useState('orders'); // 'orders' | 'completed' | 'menu'
+  const [tab, setTab] = useState('orders'); // 'orders' | 'completed' | 'menu' | 'reports'
 
   useEffect(() => {
     if (!ownerAuthenticated) return;
@@ -132,7 +134,7 @@ export default function OwnerApp() {
         >
           <div className="flex items-center gap-4 min-w-0">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Today</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Today&apos;s Revenue</p>
               <p className="text-lg sm:text-xl font-black text-slate-900 leading-tight">
                 {formatRupees(todaySales)}{' '}
                 <span className="text-xs font-semibold text-slate-500">
@@ -261,11 +263,12 @@ export default function OwnerApp() {
           </section>
         )}
 
-        <nav className="grid grid-cols-3 gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm">
+        <nav className="grid grid-cols-4 gap-1 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm">
           {[
             { id: 'orders', label: 'Orders', count: activeOrders.length, highlight: newOrders.length > 0, Icon: Bell },
-            { id: 'completed', label: 'Completed', count: completedOrders.length, highlight: false, Icon: CheckCircle2 },
-            { id: 'menu', label: 'Menu', count: menu.length, highlight: false, Icon: ClipboardList }
+            { id: 'completed', label: 'Done', count: completedOrders.length, highlight: false, Icon: CheckCircle2 },
+            { id: 'menu', label: 'Menu', count: menu.length, highlight: false, Icon: ClipboardList },
+            { id: 'reports', label: 'Reports', count: orders.length, highlight: false, Icon: BarChart3 }
           ].map(({ id, label, count, highlight, Icon }) => {
             const active = tab === id;
             return (
@@ -297,6 +300,8 @@ export default function OwnerApp() {
           </div>
         ) : tab === 'menu' ? (
           <OwnerMenuTab />
+        ) : tab === 'reports' ? (
+          <OwnerReportsTab orders={orders} />
         ) : (
           <OwnerOrdersTab orders={tab === 'orders' ? activeOrders : completedOrders} currentTab={tab} />
         )}

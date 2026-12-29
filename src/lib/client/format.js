@@ -28,6 +28,35 @@ export function isToday(iso) {
   );
 }
 
+export function isThisWeek(iso) {
+  if (!iso) return false;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return false;
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const day = startOfToday.getDay(); // 0 = Sun, 1 = Mon...
+  const diffToMonday = day === 0 ? 6 : day - 1;
+  const weekStart = new Date(startOfToday);
+  weekStart.setDate(startOfToday.getDate() - diffToMonday);
+  return d >= weekStart && d <= now;
+}
+
+export function isThisMonth(iso) {
+  if (!iso) return false;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return false;
+  const now = new Date();
+  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+}
+
+export function isThisYear(iso) {
+  if (!iso) return false;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return false;
+  const now = new Date();
+  return d.getFullYear() === now.getFullYear();
+}
+
 export function timeAgo(iso) {
   if (!iso) return '';
   const diffMin = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
