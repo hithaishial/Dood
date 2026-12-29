@@ -5,6 +5,7 @@ import {
   ChevronRight,
   ClipboardList,
   DoorClosed,
+  Download,
   PauseCircle,
   ShoppingCart,
   User,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import DoodLogo from '@/components/DoodLogo';
 import { useApp } from '@/context/AppContext';
+import { SESSION_TAB_KEY } from '@/lib/client/constants';
 import { formatRupees, getCanteenStatus } from '@/lib/client/format';
 import CustomerAuthScreen from './CustomerAuthScreen';
 import CustomerCart from './CustomerCart';
@@ -31,11 +33,30 @@ export default function CustomerApp() {
     computeCartTotals,
     errorBanner,
     loadState,
-    submitting
+    submitting,
+    isInstalled,
+    handleInstallApp
   } = useApp();
 
-  const [tab, setTab] = useState('menu'); // 'menu' | 'cart' | 'orders'
+  const [tab, setTabState] = useState('menu'); // 'menu' | 'cart' | 'orders'
   const [profileOpen, setProfileOpen] = useState(false);
+
+  // Restore last active tab on refresh
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(SESSION_TAB_KEY);
+      if (saved === 'menu' || saved === 'cart' || saved === 'orders') {
+        setTabState(saved);
+      }
+    } catch {}
+  }, []);
+
+  const setTab = (next) => {
+    setTabState(next);
+    try {
+      sessionStorage.setItem(SESSION_TAB_KEY, next);
+    } catch {}
+  };
 
   const needsProfileCompletion = Boolean(
     customer && (customer.profileComplete === false || !customer.name?.trim() || !customer.phone?.trim())
@@ -127,6 +148,18 @@ export default function CustomerApp() {
                   Takeaway
                 </button>
               </div>
+            )}
+
+            {!isInstalled && (
+              <button
+                type="button"
+                onClick={handleInstallApp}
+                aria-label="Install Dood"
+                title="Install Dood"
+                className="w-9 h-9 rounded-full bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 flex items-center justify-center shrink-0 transition"
+              >
+                <Download className="w-4 h-4" />
+              </button>
             )}
 
             <button

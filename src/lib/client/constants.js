@@ -23,3 +23,5 @@ export const CATEGORY_PLATE_IMAGES = {
 };
 
 export const LOCAL_ORDERS_KEY = 'restogo_my_order_ids_v1';
+export const LOCAL_CART_KEY = 'dood_cart_state_v1';
+export const SESSION_TAB_KEY = 'dood_customer_tab_v1';

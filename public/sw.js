@@ -1,12 +1,11 @@
 // Dood Service Worker — enables standalone PWA install while keeping live /api/* and Next.js bundles network-first/clean.
-const CACHE_NAME = 'dood-shell-v4';
+const CACHE_NAME = 'dood-shell-v5';
 const SHELL_ASSETS = [
   '/',
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/icon-maskable-512.png',
-  '/icons/splash-iphone.png',
   '/images/dood-logo.png'
 ];
 

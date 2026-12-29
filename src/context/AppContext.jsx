@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { apiRequest } from '@/lib/client/api';
-import { LOCAL_ORDERS_KEY, PLATFORM_FEE } from '@/lib/client/constants';
+import { LOCAL_CART_KEY, LOCAL_ORDERS_KEY, PLATFORM_FEE, SESSION_TAB_KEY } from '@/lib/client/constants';
 import { generateClientRequestId, getCanteenStatus } from '@/lib/client/format';
 
 const AppContext = createContext(null);
@@ -22,6 +22,37 @@ function saveOrderIds(ids) {
   if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(LOCAL_ORDERS_KEY, JSON.stringify(ids));
+  } catch {}
+}
+
+function loadSavedCartState() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(LOCAL_CART_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    const cleanCart = {};
+    if (parsed.cart && typeof parsed.cart === 'object') {
+      for (const [k, v] of Object.entries(parsed.cart)) {
+        const qty = Number(v);
+        if (Number.isFinite(qty) && qty > 0) cleanCart[k] = Math.min(25, Math.floor(qty));
+      }
+    }
+    return {
+      cart: cleanCart,
+      diningMode: parsed.diningMode === 'takeaway' ? 'takeaway' : 'dine_in',
+      paymentMethod: parsed.paymentMethod === 'cash_at_takeaway' ? 'cash_at_takeaway' : 'upi_sim'
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveCartState(state) {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(LOCAL_CART_KEY, JSON.stringify(state));
   } catch {}
 }
 
@@ -68,6 +99,7 @@ export function AppProvider({ children }) {
   const [justPlacedOrderId, setJustPlacedOrderId] = useState(null);
   const [orderError, setOrderError] = useState('');
   const pendingReqIdRef = useRef(null);
+  const cartHydratedRef = useRef(false);
 
   // Owner alert sound
   const [ownerSoundEnabled, setOwnerSoundEnabled] = useState(false);
@@ -149,6 +181,13 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     setMyOrderIds(loadSavedOrderIds());
+    const saved = loadSavedCartState();
+    if (saved) {
+      setCart(saved.cart);
+      setDiningMode(saved.diningMode);
+      setPaymentMethod(saved.paymentMethod);
+    }
+    cartHydratedRef.current = true;
     loadState(false);
 
     if (typeof window !== 'undefined') {
@@ -174,6 +213,12 @@ export function AppProvider({ children }) {
       };
     }
   }, [loadState]);
+
+  // Persist cart, dining mode, and payment method across page reloads
+  useEffect(() => {
+    if (!cartHydratedRef.current) return;
+    saveCartState({ cart, diningMode, paymentMethod });
+  }, [cart, diningMode, paymentMethod]);
 
   const handleInstallApp = useCallback(async () => {
     if (installPrompt) {
@@ -400,6 +445,10 @@ export function AppProvider({ children }) {
     } catch {}
     setCustomer(null);
     setCart({});
+    try {
+      localStorage.removeItem(LOCAL_CART_KEY);
+      sessionStorage.removeItem(SESSION_TAB_KEY);
+    } catch {}
     showToast('Signed out.', 'info');
   }, [showToast]);
 

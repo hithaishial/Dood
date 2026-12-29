@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import DoodLogo from './DoodLogo';
 
-const SPLASH_HOLD_MS = 1500;
+const SPLASH_HOLD_MS = 1550;
 const SPLASH_FADE_MS = 420;
 
 export default function LaunchSplash() {
@@ -40,15 +40,18 @@ export default function LaunchSplash() {
         }}
       />
 
-      <div className="relative flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-5">
-        {/* Circular Dood Stamp + subtle ink impact ring */}
-        <div className="relative flex items-center justify-center">
+      <div className="relative flex flex-col sm:flex-row items-center justify-center gap-5 sm:gap-6">
+        {/* 3D perspective stage for the exact Dood logo */}
+        <div className="dood-stamp-stage relative flex items-center justify-center">
+          {/* Soft floor shadow beneath the logo */}
           <span
             aria-hidden="true"
-            className="dood-stamp-ring absolute w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 border-red-500/40"
+            className="dood-stamp-shadow absolute -bottom-3 w-20 sm:w-24 h-4 rounded-full pointer-events-none"
           />
-          <div className="dood-stamp-drop relative">
-            <DoodLogo className="w-24 h-24 sm:w-28 sm:h-28 shadow-xl ring-4 ring-red-50" />
+
+          {/* Clean unchanged logo with 3D drop & bounce */}
+          <div className="dood-stamp-drop relative w-24 h-24 sm:w-28 sm:h-28">
+            <DoodLogo className="relative w-full h-full" />
           </div>
         </div>
 
@@ -61,14 +64,6 @@ export default function LaunchSplash() {
             Food, minus the queue.
           </p>
         </div>
-      </div>
-
-      {/* Minimal red-accent progress underline */}
-      <div
-        aria-hidden="true"
-        className="mt-8 h-1 w-20 rounded-full bg-red-100 overflow-hidden"
-      >
-        <div className="dood-splash-bar h-full w-full rounded-full bg-red-600 origin-left" />
       </div>
     </div>
   );

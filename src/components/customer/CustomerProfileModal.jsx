@@ -1,12 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { Lock, X } from 'lucide-react';
+import { Download, Lock, X } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { apiRequest } from '@/lib/client/api';
 
 export default function CustomerProfileModal({ onClose, forceComplete = false }) {
-  const { customer, setCustomer, customerSignOut, showToast } = useApp();
+  const { customer, setCustomer, customerSignOut, showToast, isInstalled, handleInstallApp } = useApp();
   const [name, setName] = useState(customer?.name || '');
   const [phone, setPhone] = useState(customer?.phone || '');
   const [error, setError] = useState('');
@@ -121,6 +121,17 @@ export default function CustomerProfileModal({ onClose, forceComplete = false })
             {busy ? 'Saving...' : forceComplete ? 'Save & Continue' : 'Save Changes'}
           </button>
         </form>
+
+        {!isInstalled && (
+          <button
+            type="button"
+            onClick={handleInstallApp}
+            className="w-full py-2.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-extrabold flex items-center justify-center gap-1.5 transition"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Install Dood App</span>
+          </button>
+        )}
 
         <button
           type="button"
